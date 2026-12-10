@@ -1,19 +1,18 @@
-# What 2 Watch (beta 0.1)
+# What 2 Watch (beta 0.2)
 
-Android app (phone + Fire TV / Google TV) that wraps the What 2 Watch web UI in a native shell.
+## Updating your GitHub repo
+1. Upload everything in this folder over the existing files (Add file > Upload files), including `app/w2w-debug.keystore` and the `.github` folder (or edit `.github/workflows/build.yml` by hand and paste in the new one). Commit.
+2. **Make the repository public** (Settings > General > Danger Zone > Change visibility). Private repos make the Fire Stick unable to download, because it can't log in. The app contains no secrets.
+3. Open the Actions tab and wait for the green check. The APK now appears under **Releases** (right side of the repo's main page).
 
-## Get the APK without installing anything (GitHub does the build)
-1. Make a free GitHub account, create a new **private** repository.
-2. Upload everything in this folder (drag the *contents* in). The hidden `.github` folder must go too. If it didn't upload: in the repo choose Add file > Create new file, name it `.github/workflows/build.yml`, and paste in the file of the same name from this zip.
-3. Open the **Actions** tab > "Build APK" > wait about 5 minutes for the green check (or click "Run workflow").
-4. Open the finished run, download **What2Watch-APK** (a zip with `app-debug.apk` inside).
+## Download on the Fire Stick (Downloader app)
+Enter this link (swap in your username and repo name):
+`https://github.com/YOURNAME/YOURREPO/releases/latest/download/What2Watch.apk`
+It always points at the newest build.
 
-## Install
-- **Phone:** copy the APK over, tap it, allow "install unknown apps" when asked.
-- **Fire Stick:** Settings > My Fire TV > Developer options > turn on "Install unknown apps" for Downloader. Put the APK somewhere with a direct link (e.g. a GitHub release asset or your cloud storage), open it in Downloader, install. Find the app under Settings > Applications > Manage Installed Applications.
-- **Onn / Google TV:** same idea with the Downloader app, or `adb install app-debug.apk`.
+## First update only
+This build is signed with a fixed key, so future builds install right over it and keep your data. Builds from before this one used a different key, so uninstall the old What 2 Watch once before installing this one.
 
-## Beta notes
-- List and settings are stored on each device. Sync uses a shared "room code" through the free jsonblob.com service (anyone with the code can read and edit that list).
-- Poster search needs a free TMDB key (Settings).
-- Stremio episode auto-sync is not in this beta. Progress is tracked inside the app, and "Open on Stremio" launches the title when it has an IMDb ID.
+## Notes
+- Sync uses a free shared service (jsonblob.com). Anyone with your sync code can edit your list.
+- Stremio progress sync uses Stremio's unofficial web API and may break if they change it.

@@ -96,29 +96,41 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun launch(url: String, pkgs: String) {
+        fun copy(text: String) {
+            runOnUiThread {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("code", text))
+            }
+        }
+
+        @JavascriptInterface
+        fun launch(url: String, pkgs: String, force: String) {
             runOnUiThread {
                 var ok = false
-                if (url.isNotEmpty()) {
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        ok = true
+                fun tryStart(i: Intent?): Boolean {
+                    if (i == null) return false
+                    return try {
+                        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
                     } catch (e: Exception) {
+                        false
                     }
                 }
+                fun appIntent(name: String): Intent? =
+                    packageManager.getLaunchIntentForPackage(name)
+                        ?: packageManager.getLeanbackLaunchIntentForPackage(name)
+                if (force.isNotEmpty()) {
+                    if (url.isNotEmpty()) ok = tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(force))
+                    if (!ok) ok = tryStart(appIntent(force))
+                }
+                if (!ok && url.isNotEmpty()) ok = tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 if (!ok) {
                     for (p in pkgs.split(",")) {
                         val name = p.trim()
                         if (name.isEmpty()) continue
-                        val i = packageManager.getLaunchIntentForPackage(name)
-                            ?: packageManager.getLeanbackLaunchIntentForPackage(name)
-                        if (i != null) {
-                            try {
-                                startActivity(i)
-                                ok = true
-                                break
-                            } catch (e: Exception) {
-                            }
+                        if (tryStart(appIntent(name))) {
+                            ok = true
+                            break
                         }
                     }
                 }

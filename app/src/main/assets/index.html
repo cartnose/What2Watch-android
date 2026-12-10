@@ -122,6 +122,18 @@ label{flex:1 1 10rem;color:var(--muted);font-size:1rem}label input{margin-top:.3
 .code{word-break:break-all;font-size:2rem}
 #empty{padding:2rem 0}
 header .sub{margin-top:.3rem}
+.layer{background:#0b0d14!important}
+input[type=number]{width:5.5rem;flex:0 0 5.5rem;text-align:center;padding:.5rem .4rem}
+.frow label{flex:0 0 auto}.frow label input{width:6rem}
+.drawer{position:fixed;top:0;left:0;right:0;bottom:0;z-index:15;visibility:hidden;transition:visibility 0s linear .25s}
+.drawer.open{visibility:visible;transition-delay:0s}
+.dscrim{position:absolute;top:0;left:0;right:0;bottom:0;background:#000a;opacity:0;transition:opacity .25s}
+.drawer.open .dscrim{opacity:1}
+.dpanel{position:absolute;top:0;left:0;bottom:0;width:min(22rem,80vw);background:#171b27;padding:2rem 1.4rem;transform:translateX(-100%);transition:transform .25s;display:flex;flex-direction:column;gap:1rem;box-shadow:.5rem 0 2rem #000a;z-index:1}
+.drawer.open .dpanel{transform:none}
+.dpanel h2{margin:0 0 .5rem;font-size:1.7rem}.dpanel .btn{justify-content:flex-start;width:100%}
+.stepper{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.7rem 0 .2rem}
+.stepper b{margin:0 .2rem 0 .6rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -136,8 +148,6 @@ header .sub{margin-top:.3rem}
       <div class="btn" id="viewBtn" data-f tabindex="0">📋 List view</div>
       <div class="btn" id="syncBtn" data-f tabindex="0">☁️ Sync</div>
       <div class="btn big" id="spinBtn" data-f tabindex="0">🎰 Spin for tonight</div>
-      <div class="btn sm" id="setBtn" data-f tabindex="0" aria-label="Settings">⚙️</div>
-      <div class="btn plus" id="addBtn" data-f tabindex="0" aria-label="Add a title">+</div>
     </div>
   </header>
   <section id="nowSec"><h2 class="sec">▶ Currently watching</h2><div class="rail" id="nowRail"></div></section>
@@ -147,7 +157,7 @@ header .sub{margin-top:.3rem}
     <div class="grp"><b>What’s the mood?</b><div class="chips" id="fMood"></div></div>
   </div>
   <div class="count" id="count"></div>
-  <div id="empty" hidden><p class="meta">Your list is empty. Add your first title with the + button, or load a sample list to try things out.</p><div class="btn" data-f tabindex="0" data-a="samples">Load sample list</div></div>
+  <div id="empty" hidden><p class="meta">Your list is empty. Swipe in from the left (or press Left on the remote) and choose Add to list, or load a sample list to try things out.</p><div class="btn" data-f tabindex="0" data-a="samples">Load sample list</div></div>
   <div class="rail" id="rail"></div>
   <div id="list"></div>
 </div>
@@ -163,8 +173,9 @@ header .sub{margin-top:.3rem}
 <div class="layer" id="link" hidden><div class="form" id="linkBody"></div></div>
 <div class="layer" id="add" hidden><div class="form" id="addBody"></div></div>
 <div class="layer" id="set" hidden><div class="form" id="setBody"></div></div>
+<div class="drawer" id="drawer"><div class="dpanel"><h2 class="d">Menu</h2><div class="btn" id="addBtn" data-f tabindex="0">＋ Add to list</div><div class="btn" id="setBtn" data-f tabindex="0">⚙️ Settings</div><p class="meta">Press Right or swipe left to hide this menu.</p></div><div class="dscrim"></div></div>
 <div id="toast"></div>
-<div class="hint"><span><b>Arrow keys</b> move</span><span><b>OK</b> select</span><span><b>Back</b> close</span></div>
+<div class="hint"><span><b>Arrow keys</b> move</span><span><b>OK</b> select</span><span><b>Back</b> close</span><span><b>Left</b> at the edge opens the menu</span></div>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -182,7 +193,7 @@ const KEY="w2w.v1",API="https://jsonblob.com/api/jsonBlob",TM="https://api.themo
 const defLens=()=>[{l:"Under 40 min",min:0,max:39},{l:"About an hour",min:40,max:80},{l:"Movie night",min:81,max:9999}];
 const defMoods=()=>[{k:"@movie",l:"Movie night"},{k:"Scary",l:"Scary"},{k:"Funny",l:"Funny"},{k:"Cozy",l:"Cozy"},{k:"Mind-bendy",l:"Mind-bendy"},{k:"Epic",l:"Epic"}];
 let D=[],LENS=defLens(),MOODS=defMoods(),FU=0;
-let S={showNow:true,showHint:isTv,showTime:true,showTags:true,showWatched:false,hiddenTags:[],hiddenTypes:[],tmdb:"",room:"",view:"rail"};
+let S={showNow:true,showHint:isTv,showTime:true,showTags:true,showWatched:false,hiddenTags:[],hiddenTypes:[],tmdb:"",room:"",view:"rail",ytApp:"auto",ytPkg:"",stremio:null};
 try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j){D=j.D||[];LENS=j.LENS||LENS;MOODS=j.MOODS||MOODS;FU=j.FU||0;S=Object.assign(S,j.S||{})}}catch(e){}
 const F={att:"any",len:-1,mood:"any"};
 let stack=[],CUR=null,editing=false,AF={},RES=[],TMP={},picked=null,vetoed=new Set(),vetoes={me:1,them:1},SYNC_ST="",busy=false,pushT=0,spinT=0;
@@ -192,7 +203,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({D,LENS,MOODS,FU,S})
 function afterChange(){save();if(S.room){clearTimeout(pushT);pushT=setTimeout(()=>syncNow(true),1500)}}
 function touch(x){x.u=Date.now();afterChange()}
 function touchShared(){FU=Date.now();afterChange()}
-function mk(o){return{id:o.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:o.t,type:o.type||"Movie",att:o.att||"casual",m:o.m||45,eps:o.eps||1,cur:o.cur||0,svc:o.svc||"Stremio",h:o.h==null?Math.floor(Math.random()*360):o.h,tags:o.tags||[],mine:o.mine||[],img:o.img||"",url:o.url||"",imdb:o.imdb||"",art:0,watched:false,del:false,u:Date.now()}}
+function mk(o){return{id:o.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:o.t,type:o.type||"Movie",att:o.att||"casual",m:o.m||45,eps:o.eps||1,cur:o.cur||0,svc:o.svc||"Stremio",h:o.h==null?Math.floor(Math.random()*360):o.h,tags:o.tags||[],mine:o.mine||[],img:o.img||"",url:o.url||"",imdb:o.imdb||"",seasons:o.seasons||null,pu:0,art:0,watched:false,del:false,u:Date.now()}}
 const SAMPLES=[["Severance","Series","focus",55,19,6,"Stremio",200,"Mind-bendy,Thriller"],["Planet Earth III","Documentary","zone",50,8,0,"Stremio",140,"Cozy,Nature"],["Nathan for You","Series","casual",22,32,11,"Stremio",30,"Funny"],["Nanette","Stand-up","focus",69,1,0,"Netflix",320,"Funny,Heavy"],["Into the Spider-Verse","Movie","casual",117,1,0,"Stremio",350,"Epic,Heartfelt"],["Bob’s Burgers","Series","zone",22,250,48,"Stremio",12,"Cozy,Funny"],["Hot Ones","YouTube","zone",25,20,3,"YouTube",5,"Funny"],["Arcane","Series","focus",42,18,7,"Netflix",280,"Epic"],["Mulholland Drive","Movie","focus",147,1,0,"Stremio",260,"Mind-bendy,Mystery"],["Baby J","Stand-up","casual",64,1,0,"Netflix",50,"Funny"],["Great British Bake Off","Series","zone",60,60,0,"Stremio",330,"Cozy"],["Fantastic Mr. Fox","Movie","casual",87,1,0,"Stremio",25,"Funny,Cozy"],["Midsommar","Movie","focus",148,1,0,"Stremio",60,"Scary,Folk horror"],["The Haunting of Hill House","Series","focus",55,10,0,"Netflix",260,"Scary,Heartfelt"],["Shaun of the Dead","Movie","casual",99,1,0,"Stremio",100,"Funny,Scary"]];
 function loadSamples(){SAMPLES.forEach((s,i)=>{const id="sample"+i;if(D.some(x=>x.id===id))return;D.push(mk({id,t:s[0],type:s[1],att:s[2],m:s[3],eps:s[4],cur:s[5],svc:s[6],h:s[7],tags:s[8].split(",")}))});afterChange()}
 const vis=x=>!x.del&&!S.hiddenTypes.includes(x.type)&&!x.tags.some(t=>S.hiddenTags.includes(t));
@@ -205,6 +216,12 @@ const match=x=>vis(x)&&!x.watched&&filt(x);
 function allTags(){const s=new Set(TAGPICK);MOODS.forEach(m=>{if(m.k[0]!=="@")s.add(m.k)});D.forEach(x=>{if(!x.del)x.tags.forEach(t=>s.add(t))});return[...s]}
 function total(x){const t=x.m*x.eps;return x.eps===1?x.m+" min, one sitting":(x.eps+" episodes, about "+(t<120?t+" min":Math.round(t/60)+" hrs"))}
 
+const seas=x=>x.seasons&&x.seasons.length?x.seasons:[x.eps];
+function pos(x){let c=x.cur;if(c<=0)return[0,0];const s=seas(x);for(let i=0;i<s.length;i++){if(c<=s[i])return[i+1,c];c-=s[i]}return[s.length,s[s.length-1]]}
+function idxOf(x,sn,ep){const s=seas(x);let c=0;for(let i=0;i<sn-1&&i<s.length;i++)c+=s[i];return c+ep}
+const where=x=>{if(x.eps<=1||x.cur<=0)return"";const p=pos(x);return seas(x).length>1?`S${p[0]} · E${p[1]}`:`Episode ${p[1]}`};
+function setProg(x,c){c=Math.max(0,c);x.pu=Date.now();if(c>x.eps){x.cur=x.eps;x.watched=true}else x.cur=c;touch(x);stremioPush(x)}
+function applySE(x,sn,ep){const s=seas(x);sn=Math.max(1,Math.min(s.length,sn));ep=Math.max(0,Math.min(s[sn-1],ep));setProg(x,ep>0?idxOf(x,sn,ep):(sn>1?idxOf(x,sn-1,s[sn-2]):0))}
 /* ---------- network ---------- */
 const pend={};let hid=1;
 window.w2wHttp=(id,st,loc,txt)=>{const p=pend[id];delete pend[id];if(p)p({status:st,loc:loc,text:txt})};
@@ -235,6 +252,27 @@ async function syncNow(quiet){
   }catch(e){setSt("Sync problem: "+e)}finally{busy=false}}
 setInterval(()=>{if(S.room&&!document.hidden)syncNow(true)},25000);
 
+const STR="https://api.strem.io/api/";
+async function strem(ep,body){const r=await http("POST",STR+ep,JSON.stringify(body),JH);let j=null;try{j=JSON.parse(r.text)}catch(e){}return{status:r.status,j}}
+async function stremioLogin(email,pw){const r=await strem("login",{type:"Login",email,password:pw,facebook:false});return(r.j&&r.j.result&&r.j.result.authKey)||null}
+async function stremioLib(){const r=await strem("datastoreGet",{type:"DatastoreGet",authKey:S.stremio.key,collection:"libraryItem",ids:[],all:true});return r.j&&Array.isArray(r.j.result)?r.j.result:null}
+async function stremioSync(quiet){
+  if(!S.stremio||!S.stremio.key)return;const lib=await stremioLib();
+  if(!lib){if(!quiet)toast("Couldn’t reach Stremio. Try reconnecting in Settings.");return}
+  let n=0;
+  D.forEach(x=>{if(x.del||!x.imdb||x.eps<=1)return;const li=lib.find(l=>l._id===x.imdb);if(!li||!li.state||!li.state.video_id)return;
+    const m=String(li.state.video_id).split(":");if(m.length<3)return;const sn=+m[1],ep=+m[2];if(!(sn>=1&&ep>=1))return;
+    const t=Date.parse(li._mtime||li.state.lastWatched||0)||0;
+    if(t>(x.pu||0)){const sl=seas(x),si=Math.min(sn,sl.length),c=Math.min(idxOf(x,si,Math.min(ep,sl[si-1])),x.eps);if(c!==x.cur){x.cur=c;x.u=Date.now();n++}x.pu=t}});
+  if(n){afterChange();renderAll()}
+  if(!quiet)toast(n?`Updated ${n} show${n>1?"s":""} from Stremio.`:"Stremio progress is already up to date.")}
+let spT=0;
+function stremioPush(x){if(!S.stremio||!S.stremio.key||!x.imdb||x.eps<=1)return;clearTimeout(spT);spT=setTimeout(()=>pushNow(x),3000)}
+async function pushNow(x){const lib=await stremioLib(),li=lib&&lib.find(l=>l._id===x.imdb);if(!li)return;const p=x.cur>0?pos(x):[1,1],now=new Date().toISOString();
+  const item=Object.assign({},li,{_mtime:now,state:Object.assign({},li.state,{video_id:`${x.imdb}:${p[0]}:${p[1]}`,lastWatched:now,timeOffset:0})});
+  await strem("datastorePut",{type:"DatastorePut",authKey:S.stremio.key,collection:"libraryItem",changes:[item]})}
+setInterval(()=>{if(S.stremio&&S.stremio.key&&!document.hidden)stremioSync(true)},300000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){stremioSync(true);if(S.room)syncNow(true)}});
 /* ---------- rendering ---------- */
 function keep(fn){const a=document.activeElement,k=a&&a.matches&&a.matches("[data-f]")?[a.id,a.dataset.id,a.dataset.a,a.dataset.k,a.dataset.v]:null;fn();
   if(!k)return;const all=[...document.querySelectorAll("[data-f]")].filter(e=>e.offsetParent!==null);
@@ -242,11 +280,11 @@ function keep(fn){const a=document.activeElement,k=a&&a.matches&&a.matches("[dat
 function poster(x,extra){
   const pct=x.eps>1?Math.round(x.cur/x.eps*100):0,u=x.img?x.img.replace(/'/g,"%27").replace(/"/g,"%22"):"";
   const bg=(u?`url('${u}') center/cover,`:"")+ART[x.art%4](x.h);
-  return `<div class="poster ${extra||""}${u?" hasimg":""}" style="background:${bg}"><span class="em">${EMO[x.type]||"✨"}</span><div class="t">${esc(x.t)}</div><div class="tag">${x.cur>0&&x.eps>1?`Episode ${x.cur+1} is next`:esc(x.type)+" · "+ATT[x.att]}</div>${pct?`<div class="bar"><i style="width:${pct}%"></i></div>`:""}</div>`}
+  return `<div class="poster ${extra||""}${u?" hasimg":""}" style="background:${bg}"><span class="em">${EMO[x.type]||"✨"}</span><div class="t">${esc(x.t)}</div><div class="tag">${x.cur>0&&x.eps>1?where(x):esc(x.type)+" · "+ATT[x.att]}</div>${pct?`<div class="bar"><i style="width:${pct}%"></i></div>`:""}</div>`}
 const card=x=>poster(x).replace('<div class="poster','<div data-f data-id="'+x.id+'" tabindex="0" class="poster');
 const tagSpans=x=>x.tags.map(t=>{const m=x.mine.includes(t);return `<span class="${m?"mine":""}">${m?"★ ":""}${esc(t)}</span>`}).join("");
 function row(x){const u=x.img?x.img.replace(/'/g,"%27"):"";
-  return `<div class="row" data-f data-id="${x.id}" tabindex="0"><div class="thumb" style="background:${u?`url('${u}') center/cover,`:""}${ART[x.art%4](x.h)}">${u?"":EMO[x.type]||"✨"}</div><div class="rt"><div class="rn">${esc(x.t)}</div><div class="rm">${esc(x.type)}${S.showTime?" · "+total(x):""} · on ${esc(x.svc)}</div></div>${S.showTags?`<div class="rtags"><span>${ATT[x.att]}</span>${tagSpans(x)}</div>`:""}<div class="rp">${x.watched?"Watched ✓":x.cur>0&&x.eps>1?"Ep "+x.cur+"/"+x.eps:x.cur>0?"Started":"New"}</div></div>`}
+  return `<div class="row" data-f data-id="${x.id}" tabindex="0"><div class="thumb" style="background:${u?`url('${u}') center/cover,`:""}${ART[x.art%4](x.h)}">${u?"":EMO[x.type]||"✨"}</div><div class="rt"><div class="rn">${esc(x.t)}</div><div class="rm">${esc(x.type)}${S.showTime?" · "+total(x):""} · on ${esc(x.svc)}</div></div>${S.showTags?`<div class="rtags"><span>${ATT[x.att]}</span>${tagSpans(x)}</div>`:""}<div class="rp">${x.watched?"Watched ✓":x.cur>0&&x.eps>1?where(x):x.cur>0?"Started":"New"}</div></div>`}
 function renderFilters(){
   if(F.len>=LENS.length)F.len=-1;if(F.mood!=="any"&&!MOODS.some(m=>m.k===F.mood))F.mood="any";
   const f=(key,list)=>list.map(a=>`<div class="chip" data-f tabindex="0" data-k="${key}" data-v="${esc(a[0])}" aria-pressed="${String(F[key])===String(a[0])}">${esc(a[1])}</div>`).join("");
@@ -269,7 +307,7 @@ function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clea
 
 /* ---------- layers ---------- */
 function openLayer(el){stack.push({el,from:document.activeElement});el.hidden=false;const f=[...el.querySelectorAll("[data-f]")].find(e=>e.offsetParent!==null);if(f)f.focus();el.scrollTop=0}
-function closeLayer(){const l=stack.pop();if(!l)return;l.el.hidden=true;
+function closeLayer(){const l=stack.pop();if(!l)return;if(l.el.id==="drawer")l.el.classList.remove("open");else l.el.hidden=true;
   if(l.from&&document.body.contains(l.from)&&l.from.offsetParent!==null)l.from.focus();
   else{const r=stack.length?stack[stack.length-1].el:$("#main"),f=[...r.querySelectorAll("[data-f]")].find(e=>e.offsetParent!==null);if(f)f.focus()}}
 const ch=(a,v,l,on,k)=>`<div class="chip" data-f tabindex="0" data-a="${a}" data-v="${esc(v)}"${k?` data-k="${k}"`:""} aria-pressed="${!!on}">${esc(l)}</div>`;
@@ -280,20 +318,30 @@ function panel(x){return `<div class="tagpanel"><b>How much brain does it need?<
 <b>Tags (★ means we added it)</b><div class="chips">${allTags().map(t=>ch("tag",t,t,x.tags.includes(t))).join("")}</div>
 <div class="frow">${inp("TMP.tag",TMP.tag,"Make a new tag")}<div class="btn sm" data-f tabindex="0" data-a="addtag">Add tag</div></div>
 <b>Where we watch it</b><div class="chips">${SVCS.map(s=>ch("svc",s,s,x.svc===s)).join("")}</div>
-<b>Pictures and links</b><div class="frow">${inp("IT.img",x.img,"Image link (https://…)")}</div><div class="frow">${inp("IT.url",x.url,"Link to open (optional, e.g. a YouTube video)")}</div>
+<b>Pictures and links</b><div class="frow">${inp("IT.img",x.img,"Image link (https://…)")}</div><div class="frow">${inp("IT.url",x.url,"Link to open (optional, e.g. a YouTube video)")}</div><div class="frow">${inp("IT.imdb",x.imdb,"IMDb ID for Stremio, like tt0903747")}</div>
 <div class="acts" style="margin-top:.8rem"><div class="btn" data-f tabindex="0" data-a="resetart">🎨 Shuffle placeholder look</div><div class="btn coral" data-f tabindex="0" data-a="remove">Remove from list</div></div></div>`}
+function progBlock(x,pct){
+  if(x.watched)return `<div class="prog">You’ve finished this one.</div>`;
+  if(x.eps<=1)return `<div class="prog">${x.cur>0?"In progress.":"Not watched yet. Just one sitting."}</div>`;
+  const p=x.cur>0?pos(x):[1,0],ns=seas(x).length,b=(v,l)=>`<div class="btn sm" data-f tabindex="0" data-a="step" data-v="${v}">${l}</div>`;
+  return `<div class="prog">${x.cur>0?`We’re on ${where(x)} (${x.eps} episodes total).`:`Not started yet. ${x.eps} episodes waiting. Pick where we are:`}<div class="pb"><i style="width:${pct}%"></i></div>
+<div class="stepper">${ns>1?`<b>Season</b>${b("sn-","−")}<input data-f data-bind="SE.sn" type="number" value="${p[0]}">${b("sn+","+")}`:""}<b>Episode</b>${b("ep-","−")}<input data-f data-bind="SE.ep" type="number" value="${p[1]}">${b("ep+","+")}</div>${S.stremio&&S.stremio.key?(x.imdb?`<div class="meta">Syncs with Stremio automatically.</div>`:`<div class="meta">Add an IMDb ID in Edit to sync this show with Stremio.</div>`):""}</div>`}
 function drawDetail(){const x=CUR,pct=x.eps>1?Math.round(x.cur/x.eps*100):0;
   $("#detailBody").innerHTML=`<div id="dp">${poster(x)}</div><div class="info"><h2>${esc(x.t)}</h2><p class="meta">${esc(x.type)}${S.showTime?" · "+total(x):""}</p>
 <div class="tags"><span>${ATT[x.att]}</span>${tagSpans(x)}<span>On ${esc(x.svc)}</span></div>${editing?panel(x):""}
-<div class="prog">${x.watched?"You’ve finished this one.":x.eps>1?(x.cur>0?`You’re on episode ${x.cur} of ${x.eps}. Up next: episode ${x.cur+1}.`:`Not started yet. ${x.eps} episodes waiting.`):(x.cur>0?"In progress.":"Not watched yet. Just one sitting.")}${x.eps>1?`<div class="pb"><i style="width:${pct}%"></i></div>`:""}</div>
+${progBlock(x,pct)}
 <div class="acts"><div class="btn" data-f tabindex="0" data-a="open">▶ ${x.cur>0?"Continue":"Start"} on ${esc(x.svc)}</div>
-${x.watched?`<div class="btn" data-f tabindex="0" data-a="unwatch">↩ Put back on the list</div>`:x.eps>1?`<div class="btn" data-f tabindex="0" data-a="next">✓ Mark episode watched</div>`:`<div class="btn" data-f tabindex="0" data-a="done">✓ Mark watched</div>`}
+${x.watched?`<div class="btn" data-f tabindex="0" data-a="unwatch">↩ Put back on the list</div>`:x.eps>1?`<div class="btn" data-f tabindex="0" data-a="next">➡ Next episode</div>`:`<div class="btn" data-f tabindex="0" data-a="done">✓ Mark watched</div>`}
 <div class="btn" data-f tabindex="0" data-a="edit">✏️ ${editing?"Done editing":"Edit"}</div><div class="btn coral" data-f tabindex="0" data-a="close">Back</div></div></div>`}
 function openDetail(x){CUR=x;editing=false;drawDetail();openLayer($("#detail"));const b=$("#detail [data-a=open]");if(b)b.focus()}
+const YT={auto:"",smarttube:"com.teamsmart.videomanager.tv",smarttubebeta:"com.liskovsoft.smarttubetv.beta",official:"com.amazon.firetv.youtube"};
+const ytPkg=()=>S.ytApp==="custom"?S.ytPkg.trim():(YT[S.ytApp]||"");
 function openApp(x){
-  const url=x.url||(x.svc==="Stremio"&&x.imdb?`stremio:///detail/${x.type==="Movie"?"movie":"series"}/${x.imdb}`:"");
-  if(hasA&&Android.launch){Android.launch(url,(SV[x.svc]||[]).join(","));toast("Opening "+x.svc+"…")}
-  else toast("Browser preview: this would open "+x.svc+(url?" → "+url:""))}
+  const isYT=x.svc==="YouTube"||/youtu(\.be|be\.com)/.test(x.url||"");let url=x.url||"";
+  if(!url&&x.svc==="Stremio"&&x.imdb){const p=x.cur>0&&x.eps>1?pos(x):null;url=x.type==="Movie"?`stremio:///detail/movie/${x.imdb}`:`stremio:///detail/series/${x.imdb}`+(p?`/${x.imdb}:${p[0]}:${p[1]}`:"")}
+  const force=isYT?ytPkg():"",pk=isYT?(force?[force]:[]).concat(SV.YouTube):(SV[x.svc]||[]);
+  if(hasA&&Android.launch){Android.launch(url,pk.join(","),force);toast("Opening "+(isYT?"YouTube":x.svc)+"…")}
+  else toast("Browser preview: this would open "+(isYT?"YouTube":x.svc)+(force?" using "+force:"")+(url?" → "+url:""))}
 window.w2wLaunchFailed=()=>toast("Couldn’t open that app. Is it installed on this device? You can add a link in Edit.");
 
 /* add */
@@ -314,7 +362,8 @@ async function pickResult(r){
   toast("Getting details…");const d=await tmdb(`/${r.media_type}/${r.id}?append_to_response=external_ids`);if(!d)return toast("Couldn’t load details. Check your TMDB key.");
   const gn=(d.genres||[]).map(g=>g.name),tags=[];
   gn.forEach(n=>{const m=GMAP[n];if(m&&!tags.includes(m))tags.push(m)});gn.slice(0,2).forEach(n=>{if(!tags.includes(n))tags.push(n)});
-  Object.assign(AF,{t:d.title||d.name,type:r.media_type==="movie"?"Movie":gn.includes("Documentary")?"Documentary":"Series",m:d.runtime||(d.episode_run_time||[])[0]||45,eps:r.media_type==="movie"?1:(d.number_of_episodes||1),imdb:(d.external_ids||{}).imdb_id||"",img:d.poster_path?"https://image.tmdb.org/t/p/w342"+d.poster_path:"",tags});
+  Object.assign(AF,{t:d.title||d.name,type:r.media_type==="movie"?"Movie":gn.includes("Documentary")?"Documentary":"Series",m:d.runtime||(d.episode_run_time||[])[0]||45,eps:r.media_type==="movie"?1:(d.number_of_episodes||1),imdb:(d.external_ids||{}).imdb_id||"",img:d.poster_path?"https://image.tmdb.org/t/p/w342"+d.poster_path:"",tags,seasons:r.media_type==="movie"?null:(d.seasons||[]).filter(q=>q.season_number>0&&q.episode_count>0).map(q=>q.episode_count)});
+  if(AF.seasons&&AF.seasons.length)AF.eps=AF.seasons.reduce((a,b)=>a+b,0);
   RES=[];keep(drawAdd);const b=$("#add [data-a=aadd]");if(b)b.focus()}
 
 /* settings */
@@ -330,15 +379,28 @@ ${LENS.map((o,i)=>`<div class="srow"><span>${esc(o.l)} · ${o.min}–${o.max} mi
 <b>“What’s the mood?” options (matches the tag with the same name)</b>
 ${MOODS.map((o,i)=>`<div class="srow"><span>${esc(o.l)}${o.k==="@movie"?" · all movies":""}</span><div class="btn sm" data-f tabindex="0" data-a="mrm" data-v="${i}">✕</div></div>`).join("")}
 <div class="frow">${inp("TMP.ml",TMP.ml,"New mood, e.g. Date night")}<div class="btn sm" data-f tabindex="0" data-a="madd">Add</div></div>
+<b>Open YouTube links with</b><div class="chips">${[["auto","Let the device pick"],["smarttube","SmartTube"],["smarttubebeta","SmartTube (beta)"],["official","Official YouTube"],["custom","Custom app…"]].map(a=>ch("yt",a[0],a[1],S.ytApp===a[0])).join("")}</div>${S.ytApp==="custom"?`<div class="frow">${inp("S.ytPkg",S.ytPkg,"App package name, e.g. com.example.player")}</div>`:""}
+<b>Stremio progress (experimental)</b>${S.stremio&&S.stremio.key?`<div class="srow"><span>Connected as ${esc(S.stremio.email)}</span><div class="btn sm" data-f tabindex="0" data-a="sdisc">Disconnect</div></div><div class="acts"><div class="btn" data-f tabindex="0" data-a="ssync">🔄 Sync progress now</div></div>`:`<div class="frow">${inp("TMP.se",TMP.se,"Stremio email")}</div><div class="frow">${inp("TMP.sp",TMP.sp,"Stremio password","password")}<div class="btn sm" data-f tabindex="0" data-a="sconn">Connect</div></div><p class="meta">Your password isn’t saved. Only a login key stays on this device.</p>`}
 <b>Posters and details (free TMDB key from themoviedb.org → Settings → API)</b><div class="frow">${inp("S.tmdb",S.tmdb,"Paste your TMDB key")}</div>
 <div class="acts" style="margin-top:1rem"><div class="btn" data-f tabindex="0" data-a="samples">Load sample list</div><div class="btn" data-f tabindex="0" data-a="freset">Reset filter options</div><div class="btn big" data-f tabindex="0" data-a="close">Done</div></div>`}
 
 /* sync panel */
+function codeOf(id){let t;if(/^\d{1,30}$/.test(id))t="D"+BigInt(id).toString(36);else if(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))t="U"+BigInt("0x"+id.replace(/-/g,"")).toString(36);else t="R"+id;return t.toUpperCase()}
+const fmtCode=id=>codeOf(id).match(/.{1,4}/g).join("-");
+function idOf(code){const raw=code.trim();if(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw)||/^\d{10,}$/.test(raw))return raw;
+  const c=raw.replace(/[\s-]/g,"").toUpperCase(),h=c[0],b=c.slice(1);if(!b||!/^[0-9A-Z]+$/.test(b))return null;
+  const n=[...b].reduce((a,ch)=>a*BigInt(36)+BigInt(parseInt(ch,36)),BigInt(0));
+  if(h==="D")return n.toString();if(h==="U"){const x=n.toString(16).padStart(32,"0");return x.slice(0,8)+"-"+x.slice(8,12)+"-"+x.slice(12,16)+"-"+x.slice(16,20)+"-"+x.slice(20)}return null}
+function copyText(t){if(hasA&&Android.copy)Android.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t)}
+async function createRoom(){setSt("Creating your sync code…");keep(drawLink);
+  const r=await http("POST",API,JSON.stringify(snap()),JH),rid=(r.loc||"").split("/").pop();
+  if((r.status===201||r.status===200)&&rid){S.room=rid;save();setSt("Ready. Your list is now synced.");renderAll()}else setSt("Couldn’t create a code (error "+r.status+"). Check the internet connection and try again.");
+  keep(drawLink)}
 function drawLink(){
-  $("#linkBody").innerHTML=S.room?`<h2 class="d">Synced room</h2><p class="meta">Enter this code on another phone, tablet or TV to share the same list:</p><div class="code d">${esc(S.room)}</div><p class="meta" id="syncSt">${esc(SYNC_ST)}</p>
-<div class="acts"><div class="btn" data-f tabindex="0" data-a="sync">🔄 Sync now</div>${hasA&&Android.share?`<div class="btn" data-f tabindex="0" data-a="share">📤 Share code</div>`:""}<div class="btn coral" data-f tabindex="0" data-a="leave">Leave room</div><div class="btn" data-f tabindex="0" data-a="close">Close</div></div>`
-  :`<h2 class="d">Sync devices</h2><p class="meta">No accounts. One device creates a room, the others join with its code.</p><div class="acts"><div class="btn big" data-f tabindex="0" data-a="mkroom">Create a room</div></div>
-<b>Or join an existing room</b><div class="frow">${inp("TMP.join",TMP.join,"Room code")}<div class="btn" data-f tabindex="0" data-a="join">Join</div></div><p class="meta" id="syncSt">${esc(SYNC_ST)}</p><div class="acts"><div class="btn" data-f tabindex="0" data-a="close">Close</div></div>`}
+  const join=`<b>${S.room?"Join a different list instead":"Already have a code from another device?"}</b><div class="frow">${inp("TMP.join",TMP.join,"Type the sync code")}<div class="btn" data-f tabindex="0" data-a="join">Join</div></div>`;
+  $("#linkBody").innerHTML=S.room?`<h2 class="d">Your sync code</h2><p class="meta">Open Sync on your other devices and join with this code to share one list:</p><div class="code d">${esc(fmtCode(S.room))}</div><p class="meta" id="syncSt">${esc(SYNC_ST)}</p>
+<div class="acts"><div class="btn" data-f tabindex="0" data-a="sync">🔄 Sync now</div><div class="btn" data-f tabindex="0" data-a="copy">📋 Copy code</div>${hasA&&Android.share?`<div class="btn" data-f tabindex="0" data-a="share">📤 Share code</div>`:""}<div class="btn" data-f tabindex="0" data-a="close">Close</div></div>${join}<div class="acts"><div class="btn coral" data-f tabindex="0" data-a="leave">Stop syncing on this device</div></div>`
+  :`<h2 class="d">Sync devices</h2><p class="meta" id="syncSt">${esc(SYNC_ST||"Creating your sync code…")}</p><div class="acts"><div class="btn" data-f tabindex="0" data-a="mkroom">Try again</div><div class="btn" data-f tabindex="0" data-a="close">Close</div></div>${join}`}
 
 /* ---------- spin ---------- */
 function spin(){
@@ -375,16 +437,16 @@ async function act(el){
   const id=el.id,a=el.dataset.a,v=el.dataset.v,x=CUR;
   if(id==="spinBtn"){vetoes={me:1,them:1};vetoed.clear();return spin()}
   if(id==="viewBtn"){S.view=S.view==="list"?"rail":"list";save();return renderAll()}
-  if(id==="addBtn"){AF=defAF();RES=[];drawAdd();return openLayer($("#add"))}
-  if(id==="setBtn"){drawSet();return openLayer($("#set"))}
-  if(id==="syncBtn"){drawLink();return openLayer($("#link"))}
+  if(id==="addBtn"){const f=closeDrawer();AF=defAF();RES=[];drawAdd();openLayer($("#add"));if(f&&stack.length)stack[stack.length-1].from=f;return}
+  if(id==="setBtn"){const f=closeDrawer();drawSet();openLayer($("#set"));if(f&&stack.length)stack[stack.length-1].from=f;return}
+  if(id==="syncBtn"){drawLink();openLayer($("#link"));if(!S.room)createRoom();return}
   if(el.dataset.k&&!a){F[el.dataset.k]=el.dataset.k==="len"?+v:v;return renderAll()}
   if(el.dataset.id&&!a){const it=D.find(y=>y.id===el.dataset.id);if(it)openDetail(it);return}
   switch(a){
   case"close":return closeLayer();
   case"samples":loadSamples();renderAll();if(!$("#set").hidden)keep(drawSet);return toast("Sample list loaded.");
   case"open":return openApp(x);
-  case"next":x.cur++;if(x.cur>=x.eps){x.watched=true;touch(x);closeLayer();renderAll();return toast(x.t+" finished! Moved to Watched.")}touch(x);keep(drawDetail);renderAll();return toast("Episode logged.");
+  case"next":setProg(x,x.cur+1);if(x.watched){closeLayer();renderAll();return toast(x.t+" finished! Moved to Watched.")}keep(drawDetail);renderAll();return toast(where(x)+" logged.");
   case"done":x.watched=true;touch(x);closeLayer();renderAll();return toast(x.t+" moved to Watched.");
   case"unwatch":x.watched=false;x.cur=0;touch(x);keep(drawDetail);return renderAll();
   case"edit":editing=!editing;return keep(drawDetail);
@@ -400,6 +462,11 @@ async function act(el){
     RES=(r.results||[]).filter(q=>q.media_type==="movie"||q.media_type==="tv").slice(0,6);if(!RES.length)toast("No matches. You can still add it by hand.");keep(drawAdd);const f=$("#add .res");if(f)f.focus();return}
   case"apick":return pickResult(RES[+v]);
   case"aadd":if(!AF.t.trim())return toast("Give it a title first.");D.push(mk(AF));afterChange();closeLayer();renderAll();return toast("Added “"+AF.t+"”.");
+  case"step":{const p=x.cur>0?pos(x):[1,0];let sn=p[0],ep=p[1];if(v==="sn-")sn--;if(v==="sn+")sn++;if(v==="ep-")ep--;if(v==="ep+")ep++;applySE(x,sn,ep);keep(drawDetail);return renderAll()}
+  case"yt":S.ytApp=v;save();return keep(drawSet);
+  case"sconn":{const em=(TMP.se||"").trim();if(!em||!TMP.sp)return toast("Enter your Stremio email and password.");toast("Connecting…");const k=await stremioLogin(em,TMP.sp);TMP.sp="";if(!k)return toast("Couldn’t sign in to Stremio. Check your email and password.");S.stremio={key:k,email:em};save();keep(drawSet);toast("Connected to Stremio.");return stremioSync(false)}
+  case"sdisc":S.stremio=null;save();return keep(drawSet);
+  case"ssync":return stremioSync(false);
   case"tog":S[v]=!S[v];save();keep(drawSet);return renderAll();
   case"htag":setList(S.hiddenTags,v);save();keep(drawSet);return renderAll();
   case"htype":setList(S.hiddenTypes,v);save();keep(drawSet);return renderAll();
@@ -408,13 +475,13 @@ async function act(el){
   case"mrm":MOODS.splice(+v,1);touchShared();keep(drawSet);return renderAll();
   case"madd":{const l=(TMP.ml||"").trim();if(!l)return toast("Type a mood name.");if(!MOODS.some(m=>m.k===l))MOODS.push({k:l,l});TMP.ml="";touchShared();keep(drawSet);return renderAll()}
   case"freset":LENS=defLens();MOODS=defMoods();touchShared();keep(drawSet);return renderAll();
-  case"mkroom":{setSt("Creating room…");const r=await http("POST",API,JSON.stringify(snap()),JH);const rid=(r.loc||"").split("/").pop();
-    if((r.status===201||r.status===200)&&rid){S.room=rid;save();setSt("Room created.");renderAll();keep(drawLink)}else{setSt("Couldn’t create a room (code "+r.status+"). Check the internet connection.");}return}
-  case"join":{const c=(TMP.join||"").replace(/\s/g,"");if(!c)return toast("Type the room code.");setSt("Joining…");
-    const g=await http("GET",API+"/"+c,"",{Accept:"application/json"});if(g.status!==200)return setSt("Couldn’t find that room (code "+g.status+").");
-    try{merge(JSON.parse(g.text));S.room=c;save();await syncNow();renderAll();keep(drawLink)}catch(e){setSt("That room has unexpected data.")}return}
+  case"mkroom":return createRoom();
+  case"join":{const id=idOf(TMP.join||"");if(!id)return setSt("That code doesn’t look right. Check it and try again.");setSt("Joining…");
+    const g=await http("GET",API+"/"+id,"",{Accept:"application/json"});if(g.status!==200)return setSt("Couldn’t find that code (error "+g.status+").");
+    try{merge(JSON.parse(g.text));S.room=id;TMP.join="";save();await syncNow();renderAll();keep(drawLink)}catch(e){setSt("That code has unexpected data.")}return}
   case"sync":await syncNow();return;
-  case"share":return Android.share("Join my What 2 Watch list with this room code: "+S.room);
+  case"copy":copyText(fmtCode(S.room));return toast("Code copied.");
+  case"share":return Android.share("Join my What 2 Watch list with this sync code: "+fmtCode(S.room));
   case"leave":S.room="";save();SYNC_ST="";renderAll();return keep(drawLink);
   case"take":{const p=picked;closeLayer();return openDetail(p)}
   case"respin":return spin();
@@ -425,25 +492,36 @@ async function act(el){
 function layerEl(){const l=stack[stack.length-1];return l?l.el:$("#main")}
 function move(k){
   const els=[...layerEl().querySelectorAll("[data-f]")].filter(e=>e.offsetParent!==null),cur=document.activeElement;
-  if(!els.includes(cur)){if(els[0])els[0].focus();return}
+  if(!els.includes(cur)){if(els[0])els[0].focus();return true}
   const r=cur.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let best=null,bs=1e9;
   els.forEach(e=>{if(e===cur)return;const b=e.getBoundingClientRect(),dx=b.left+b.width/2-cx,dy=b.top+b.height/2-cy;let p,q;
     if(k==="ArrowRight"){if(dx<=4)return;p=dx;q=Math.abs(dy)}else if(k==="ArrowLeft"){if(dx>=-4)return;p=-dx;q=Math.abs(dy)}
     else if(k==="ArrowDown"){if(dy<=4)return;p=dy;q=Math.abs(dx)}else{if(dy>=-4)return;p=-dy;q=Math.abs(dx)}
     const s=p+q*3;if(s<bs){bs=s;best=e}});
-  if(best)best.focus()}
-window.w2wKey=k=>{const a=document.activeElement,isIn=a&&a.tagName==="INPUT";
+  if(best){best.focus();return true}return false}
+function openDrawer(){if(stack.length)return;const d=$("#drawer");stack.push({el:d,from:document.activeElement});d.classList.add("open");$("#addBtn").focus()}
+function closeDrawer(){const t=stack[stack.length-1];if(!t||t.el.id!=="drawer")return null;stack.pop();t.el.classList.remove("open");return t.from}
+window.w2wKey=k=>{const a=document.activeElement,isIn=a&&a.tagName==="INPUT",top=stack[stack.length-1];
   if(k==="Enter"){if(isIn){if(hasA&&Android.keyboard)Android.keyboard();return}if(a&&a.hasAttribute("data-f"))act(a);return}
-  if(isIn&&(k==="ArrowLeft"||k==="ArrowRight"))return;move(k)};
+  if(top&&top.el.id==="drawer"&&k==="ArrowRight")return closeLayer();
+  if(isIn&&(k==="ArrowLeft"||k==="ArrowRight"))return;
+  if(!move(k)&&k==="ArrowLeft"&&!stack.length)openDrawer()};
 window.w2wBack=()=>{if(stack.length){closeLayer();return true}return false};
 document.addEventListener("keydown",e=>{if(hasA)return;const isIn=e.target.tagName==="INPUT";
-  if(e.key==="ArrowUp"||e.key==="ArrowDown"||(!isIn&&e.key.indexOf("Arrow")===0)){e.preventDefault();move(e.key)}
-  else if(!isIn&&(e.key==="Enter"||e.key===" ")){const a=document.activeElement;if(a&&a.hasAttribute("data-f")){e.preventDefault();act(a)}}
+  if(e.key.indexOf("Arrow")===0){if(isIn&&(e.key==="ArrowLeft"||e.key==="ArrowRight"))return;e.preventDefault();w2wKey(e.key)}
+  else if(!isIn&&(e.key==="Enter"||e.key===" ")){e.preventDefault();w2wKey("Enter")}
   else if(e.key==="Escape"||(!isIn&&e.key==="Backspace")){if(stack.length){e.preventDefault();closeLayer()}}});
-document.addEventListener("click",e=>{const el=e.target.closest("[data-f]");if(el&&el.tagName!=="INPUT"){el.focus();act(el)}});
-const OBJ={AF:()=>AF,S:()=>S,TMP:()=>TMP,IT:()=>CUR};
+let tx=0,ty=0,tt=null;
+document.addEventListener("touchstart",e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY;tt=e.target},{passive:true});
+document.addEventListener("touchend",e=>{const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;if(Math.abs(dy)>Math.abs(dx)*.7)return;
+  const top=stack[stack.length-1],inRail=tt&&tt.closest&&(tt.closest(".rail")||tt.closest("input"));
+  if(top&&top.el.id==="drawer"&&dx<-60)closeLayer();
+  else if(!stack.length&&dx>70&&tx<innerWidth*.28&&(!inRail||tx<24))openDrawer()},{passive:true});
+document.addEventListener("click",e=>{if(e.target.classList.contains("dscrim")){closeLayer();return}const el=e.target.closest("[data-f]");if(el&&el.tagName!=="INPUT"){el.focus();act(el)}});
+const OBJ={AF:()=>AF,S:()=>S,TMP:()=>TMP,IT:()=>CUR,SE:()=>({})};
 document.addEventListener("input",e=>{const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;const p=b.split(".");OBJ[p[0]]()[p[1]]=e.target.type==="number"?(+e.target.value||0):e.target.value});
-document.addEventListener("change",e=>{const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;const o=b.split(".")[0];
+document.addEventListener("change",e=>{const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;if(b==="SE.sn"||b==="SE.ep"){const p=CUR.cur>0?pos(CUR):[1,0],v=+e.target.value||0;applySE(CUR,b==="SE.sn"?v:p[0],b==="SE.sn"?p[1]:v);keep(drawDetail);renderAll();return}
+  const o=b.split(".")[0];
   if(o==="S")save();if(o==="IT"){touch(CUR);renderRail();const d=$("#dp");if(d)d.innerHTML=poster(CUR)}});
 document.addEventListener("focusin",e=>{const t=e.target;if(!t.scrollIntoView||!t.closest)return;
   if(t.parentElement&&t.parentElement.classList.contains("rail"))t.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});
@@ -453,6 +531,7 @@ document.addEventListener("focusin",e=>{const t=e.target;if(!t.scrollIntoView||!
 renderAll();
 const first=$("#rail .poster")||$("#spinBtn");if(first&&!hasA||isTv)first.focus();
 if(S.room)syncNow(true);
+stremioSync(true);
 </script>
 </body>
 </html>
