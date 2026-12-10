@@ -1,4 +1,4 @@
-# What 2 Watch (beta 0.3)
+# What 2 Watch (beta 0.4)
 
 ## Updating your GitHub repo
 1. Upload everything in this folder over the existing files (Add file > Upload files), including `app/w2w-debug.keystore` and the `.github` folder (or edit `.github/workflows/build.yml` by hand and paste in the new one). Commit.
@@ -30,3 +30,14 @@ Nobody can list your rooms; only someone with your full code can open your list.
 
 ## YouTube icons
 Paste a YouTube channel link (for example `https://www.youtube.com/@name`) when adding or editing a title and the channel icon is fetched automatically. Video links get their thumbnail. Titles without a link get a best-effort icon search.
+
+## Syncing devices (no accounts, no internet)
+Every device runs a tiny private sync service while the app is open. Open **Sync** on each device:
+1. Each device shows its own code, like `50-K7QM4T`.
+2. On the other device type that code under "Connect to another device" and press Connect.
+3. They now merge their lists whenever both are on the same Wi-Fi with the app open (on open, every minute, and shortly after any edit). Edits made while away merge when you are home.
+Tips: keep both devices on the same Wi-Fi (not a "guest" network, which often blocks devices from seeing each other). In your router you can reserve a fixed address for the Fire Stick so its code never changes. If a code stops working after a router restart, open Sync on that device and use its new code.
+The online sync options remain under "Online sync (advanced)".
+
+## Typing on TV
+On Fire TV / Google TV the app uses its own built-in keyboard (press OK on a text box). Settings > Typing on TV can switch back to the system keyboard.

@@ -27,7 +27,7 @@
         android:label="What 2 Watch"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         android:theme="@style/AppTheme">
         <activity
             android:name=".MainActivity"

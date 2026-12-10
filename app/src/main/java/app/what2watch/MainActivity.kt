@@ -14,11 +14,18 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
 import java.net.URL
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var server: ServerSocket? = null
+    @Volatile private var snapshot: String = "{}"
+    @Volatile private var peerKey: String = ""
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,6 +40,78 @@ class MainActivity : Activity() {
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(Bridge(), "Android")
         web.loadUrl("file:///android_asset/index.html")
+        startPeerServer()
+    }
+
+    override fun onDestroy() {
+        try { server?.close() } catch (e: Exception) { }
+        super.onDestroy()
+    }
+
+    // Tiny local web server so devices on the same Wi-Fi can sync directly (no accounts, no internet).
+    private fun startPeerServer() {
+        thread(isDaemon = true) {
+            try {
+                val ss = ServerSocket(8765)
+                server = ss
+                while (!ss.isClosed) {
+                    val sock = ss.accept()
+                    thread(isDaemon = true) { handlePeer(sock) }
+                }
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun handlePeer(sock: Socket) {
+        try {
+            sock.use { s ->
+                s.soTimeout = 8000
+                val bin = java.io.BufferedInputStream(s.getInputStream())
+                val sb = StringBuilder()
+                while (sb.length < 16384) {
+                    val c = bin.read()
+                    if (c < 0) break
+                    sb.append(c.toChar())
+                    if (sb.endsWith("\r\n\r\n")) break
+                }
+                val lines = sb.toString().split("\r\n")
+                val first = lines[0].split(" ")
+                val method = first.getOrElse(0) { "" }
+                val path = first.getOrElse(1) { "" }
+                var len = 0
+                for (l in lines) if (l.startsWith("Content-Length:", true)) len = l.substringAfter(":").trim().toIntOrNull() ?: 0
+                if (len > 8_000_000) len = 0
+                var body = ""
+                if (len > 0) {
+                    val buf = ByteArray(len)
+                    var off = 0
+                    while (off < len) {
+                        val n = bin.read(buf, off, len - off)
+                        if (n < 0) break
+                        off += n
+                    }
+                    body = String(buf, 0, off, Charsets.UTF_8)
+                }
+                val key = path.substringAfter("k=", "").substringBefore("&")
+                val out = s.getOutputStream()
+                fun send(code: Int, text: String) {
+                    val b = text.toByteArray(Charsets.UTF_8)
+                    out.write(("HTTP/1.1 $code OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n").toByteArray())
+                    out.write(b)
+                    out.flush()
+                }
+                if (!path.startsWith("/sync")) { send(404, "{}"); return }
+                if (peerKey.isEmpty() || key != peerKey) { send(403, "{\"error\":\"bad key\"}"); return }
+                if (method == "POST") {
+                    runOnUiThread { web.evaluateJavascript("window.w2wPeerIn(" + JSONObject.quote(body) + ")", null) }
+                    send(200, "{\"ok\":true}")
+                } else {
+                    send(200, snapshot)
+                }
+            }
+        } catch (e: Exception) {
+        }
     }
 
     override fun onResume() {
@@ -77,6 +156,26 @@ class MainActivity : Activity() {
         fun isTv(): Boolean =
             packageManager.hasSystemFeature("android.software.leanback") ||
                 packageManager.hasSystemFeature("amazon.hardware.fire_tv")
+
+        @JavascriptInterface
+        fun publish(json: String) { snapshot = json }
+
+        @JavascriptInterface
+        fun setPeerKey(k: String) { peerKey = k }
+
+        @JavascriptInterface
+        fun localIp(): String {
+            try {
+                for (ni in NetworkInterface.getNetworkInterfaces()) {
+                    if (!ni.isUp || ni.isLoopback) continue
+                    for (a in ni.inetAddresses) {
+                        if (a is Inet4Address && !a.isLoopbackAddress && a.isSiteLocalAddress) return a.hostAddress ?: ""
+                    }
+                }
+            } catch (e: Exception) {
+            }
+            return ""
+        }
 
         @JavascriptInterface
         fun keyboard() {
