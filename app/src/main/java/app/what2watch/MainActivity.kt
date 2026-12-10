@@ -150,6 +150,8 @@ class MainActivity : Activity() {
                     c.connectTimeout = 15000
                     c.readTimeout = 15000
                     c.instanceFollowRedirects = true
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 11; AFTMM Build/RS) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                    c.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
                     if (headers.isNotEmpty()) {
                         val h = JSONObject(headers)
                         for (k in h.keys()) c.setRequestProperty(k, h.getString(k))

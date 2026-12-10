@@ -5,6 +5,7 @@
 <title>What 2 Watch</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
 <style>
 
 :root{--bg:#12151f;--bg2:#252c3d;--ink:#fff8e7;--muted:#a9b2c9;--sun:#ffd23f;--coral:#ff6b8b;--mint:#5eead4;--sky:#7cc4ff;color-scheme:dark;
@@ -134,6 +135,9 @@ input[type=number]{width:5.5rem;flex:0 0 5.5rem;text-align:center;padding:.5rem 
 .dpanel h2{margin:0 0 .5rem;font-size:1.7rem}.dpanel .btn{justify-content:flex-start;width:100%}
 .stepper{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.7rem 0 .2rem}
 .stepper b{margin:0 .2rem 0 .6rem;color:var(--muted)}
+.poster>.av{position:absolute!important;top:34%;left:50%;transform:translate(-50%,-50%);width:7.4rem;height:7.4rem;border-radius:50%;object-fit:cover;border:.25rem solid #fff;box-shadow:0 .3rem 1rem #0007;z-index:1;background:#fff3}
+.track .poster>.av{width:6.6rem;height:6.6rem}
+.thumb .avs{width:100%;height:100%;border-radius:50%;object-fit:cover;border:.12rem solid #fff}
 </style>
 </head>
 <body>
@@ -193,7 +197,7 @@ const KEY="w2w.v1",API="https://jsonblob.com/api/jsonBlob",TM="https://api.themo
 const defLens=()=>[{l:"Under 40 min",min:0,max:39},{l:"About an hour",min:40,max:80},{l:"Movie night",min:81,max:9999}];
 const defMoods=()=>[{k:"@movie",l:"Movie night"},{k:"Scary",l:"Scary"},{k:"Funny",l:"Funny"},{k:"Cozy",l:"Cozy"},{k:"Mind-bendy",l:"Mind-bendy"},{k:"Epic",l:"Epic"}];
 let D=[],LENS=defLens(),MOODS=defMoods(),FU=0;
-let S={showNow:true,showHint:isTv,showTime:true,showTags:true,showWatched:false,hiddenTags:[],hiddenTypes:[],tmdb:"",room:"",view:"rail",ytApp:"auto",ytPkg:"",stremio:null};
+let S={showNow:true,showHint:isTv,showTime:true,showTags:true,showWatched:false,hiddenTags:[],hiddenTypes:[],tmdb:"",room:"",view:"rail",ytApp:"auto",ytPkg:"",stremio:null,syncUrl:"",rkind:""};
 try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j){D=j.D||[];LENS=j.LENS||LENS;MOODS=j.MOODS||MOODS;FU=j.FU||0;S=Object.assign(S,j.S||{})}}catch(e){}
 const F={att:"any",len:-1,mood:"any"};
 let stack=[],CUR=null,editing=false,AF={},RES=[],TMP={},picked=null,vetoed=new Set(),vetoes={me:1,them:1},SYNC_ST="",busy=false,pushT=0,spinT=0;
@@ -203,7 +207,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({D,LENS,MOODS,FU,S})
 function afterChange(){save();if(S.room){clearTimeout(pushT);pushT=setTimeout(()=>syncNow(true),1500)}}
 function touch(x){x.u=Date.now();afterChange()}
 function touchShared(){FU=Date.now();afterChange()}
-function mk(o){return{id:o.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:o.t,type:o.type||"Movie",att:o.att||"casual",m:o.m||45,eps:o.eps||1,cur:o.cur||0,svc:o.svc||"Stremio",h:o.h==null?Math.floor(Math.random()*360):o.h,tags:o.tags||[],mine:o.mine||[],img:o.img||"",url:o.url||"",imdb:o.imdb||"",seasons:o.seasons||null,pu:0,art:0,watched:false,del:false,u:Date.now()}}
+function mk(o){return{id:o.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:o.t,type:o.type||"Movie",att:o.att||"casual",m:o.m||45,eps:o.eps||1,cur:o.cur||0,svc:o.svc||"Stremio",h:o.h==null?Math.floor(Math.random()*360):o.h,tags:o.tags||[],mine:o.mine||[],img:o.img||"",icon:!!o.icon,url:o.url||"",imdb:o.imdb||"",seasons:o.seasons||null,pu:0,art:0,watched:false,del:false,u:Date.now()}}
 const SAMPLES=[["Severance","Series","focus",55,19,6,"Stremio",200,"Mind-bendy,Thriller"],["Planet Earth III","Documentary","zone",50,8,0,"Stremio",140,"Cozy,Nature"],["Nathan for You","Series","casual",22,32,11,"Stremio",30,"Funny"],["Nanette","Stand-up","focus",69,1,0,"Netflix",320,"Funny,Heavy"],["Into the Spider-Verse","Movie","casual",117,1,0,"Stremio",350,"Epic,Heartfelt"],["Bob’s Burgers","Series","zone",22,250,48,"Stremio",12,"Cozy,Funny"],["Hot Ones","YouTube","zone",25,20,3,"YouTube",5,"Funny"],["Arcane","Series","focus",42,18,7,"Netflix",280,"Epic"],["Mulholland Drive","Movie","focus",147,1,0,"Stremio",260,"Mind-bendy,Mystery"],["Baby J","Stand-up","casual",64,1,0,"Netflix",50,"Funny"],["Great British Bake Off","Series","zone",60,60,0,"Stremio",330,"Cozy"],["Fantastic Mr. Fox","Movie","casual",87,1,0,"Stremio",25,"Funny,Cozy"],["Midsommar","Movie","focus",148,1,0,"Stremio",60,"Scary,Folk horror"],["The Haunting of Hill House","Series","focus",55,10,0,"Netflix",260,"Scary,Heartfelt"],["Shaun of the Dead","Movie","casual",99,1,0,"Stremio",100,"Funny,Scary"]];
 function loadSamples(){SAMPLES.forEach((s,i)=>{const id="sample"+i;if(D.some(x=>x.id===id))return;D.push(mk({id,t:s[0],type:s[1],att:s[2],m:s[3],eps:s[4],cur:s[5],svc:s[6],h:s[7],tags:s[8].split(",")}))});afterChange()}
 const vis=x=>!x.del&&!S.hiddenTypes.includes(x.type)&&!x.tags.some(t=>S.hiddenTags.includes(t));
@@ -236,17 +240,24 @@ const snap=()=>({items:D,lens:LENS,moods:MOODS,fu:FU});
 const JH={"Content-Type":"application/json",Accept:"application/json"};
 function merge(rem){
   const m=new Map(D.map(x=>[x.id,x]));
-  (rem.items||[]).forEach(y=>{const x=m.get(y.id);if(!x||(y.u||0)>(x.u||0))m.set(y.id,y)});
-  D=[...m.values()];if((rem.fu||0)>FU&&rem.lens&&rem.moods){LENS=rem.lens;MOODS=rem.moods;FU=rem.fu}save()}
+  (rem.items||[]).forEach(y=>{y.tags=y.tags||[];y.mine=y.mine||[];const x=m.get(y.id);if(!x||(y.u||0)>(x.u||0))m.set(y.id,y)});
+  D=[...m.values()];if((rem.fu||0)>FU){LENS=rem.lens||[];MOODS=rem.moods||[];FU=rem.fu}save()}
+const baseUrl=()=>(S.syncUrl||window.W2W_SYNC_URL||"").trim().replace(/\/+$/,"");
+const fbU=c=>baseUrl()+"/rooms/"+encodeURIComponent(c)+".json";
+const AL="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function genCode(){let c="";const a=new Uint8Array(12);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else for(let i=0;i<12;i++)a[i]=Math.floor(Math.random()*256);a.forEach(v=>{c+=AL[v%32]});return c}
+const snip=t=>String(t||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,90);
+function roomGet(id,kind){return kind==="fb"?http("GET",fbU(id),"",{Accept:"application/json"}).then(r=>(r.status===200&&r.text.trim()==="null")?{status:404,loc:"",text:"No list with that code yet."}:r):http("GET",API+"/"+id,"",{Accept:"application/json"})}
+function roomPut(id,kind,body){return kind==="fb"?http("PUT",fbU(id),body,JH):http("PUT",API+"/"+id,body,JH)}
 const sig=()=>JSON.stringify([D,LENS,MOODS]);
 function setSt(t){SYNC_ST=t;const e=$("#syncSt");if(e)e.textContent=t}
 async function syncNow(quiet){
   if(!S.room||busy)return;busy=true;if(!quiet)setSt("Syncing…");
   try{
-    const g=await http("GET",API+"/"+S.room,"",{Accept:"application/json"});
+    const g=await roomGet(S.room,S.rkind);
     if(g.status!==200){setSt("Couldn’t reach the room (code "+g.status+"). Will retry.");return}
     const before=sig();merge(JSON.parse(g.text));
-    const p=await http("PUT",API+"/"+S.room,JSON.stringify(snap()),JH);
+    const p=await roomPut(S.room,S.rkind,JSON.stringify(snap()));
     setSt(p.status>=200&&p.status<300?"Synced at "+new Date().toLocaleTimeString():"Upload failed (code "+p.status+")");
     if(sig()!==before)renderAll();
   }catch(e){setSt("Sync problem: "+e)}finally{busy=false}}
@@ -273,18 +284,41 @@ async function pushNow(x){const lib=await stremioLib(),li=lib&&lib.find(l=>l._id
   await strem("datastorePut",{type:"DatastorePut",authKey:S.stremio.key,collection:"libraryItem",changes:[item]})}
 setInterval(()=>{if(S.stremio&&S.stremio.key&&!document.hidden)stremioSync(true)},300000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){stremioSync(true);if(S.room)syncNow(true)}});
+/* ---------- YouTube icons ---------- */
+const isYtUrl=u=>/youtu(\.be|be\.com)/.test(u||"");
+const isChannelUrl=u=>/youtube\.com\/(@|channel\/|c\/|user\/)/.test(u||"");
+const ytVideoId=u=>{const m=(u||"").match(/(?:[?&]v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:null};
+const dec=t=>t.replace(/&amp;/g,"&").replace(/&#39;/g,"'").replace(/&quot;/g,'"');
+const ytGet=u=>http("GET",u,"",{"Accept-Language":"en-US,en;q=0.9",Cookie:"CONSENT=YES+1; SOCS=CAI"});
+async function ytChannelInfo(url){const r=await ytGet(url);if(r.status!==200)return null;
+  const im=r.text.match(/<meta property="og:image" content="([^"]+)"/),tt=r.text.match(/<meta property="og:title" content="([^"]*)"/);
+  return im?{img:dec(im[1]),title:tt?dec(tt[1]):""}:null}
+async function ytSearchIcon(name){const r=await ytGet("https://www.youtube.com/results?search_query="+encodeURIComponent(name)+"&sp=EgIQAg%253D%253D");if(r.status!==200)return null;
+  const i=r.text.indexOf('"channelRenderer"');if(i<0)return null;const m=r.text.slice(i,i+4000).match(/"thumbnails":\[\{"url":"([^"]+)"/);
+  return m?(m[1].indexOf("//")===0?"https:":"")+m[1].replace(/\\u0026/g,"&"):null}
+let icBusy=false;
+async function ensureIcons(){if(icBusy)return;icBusy=true;let n=0;
+  try{for(const x of D){if(x.del||x.img)continue;if(x.ytTry&&Date.now()-x.ytTry<6048e5)continue;
+    if(!(x.svc==="YouTube"||x.type==="YouTube"||isYtUrl(x.url)))continue;
+    x.ytTry=Date.now();let img="",icon=false;const vid=ytVideoId(x.url);
+    if(vid)img="https://i.ytimg.com/vi/"+vid+"/hqdefault.jpg";
+    else if(isChannelUrl(x.url)){const c=await ytChannelInfo(x.url);if(c){img=c.img;icon=true}}
+    else if(!x.url&&x.type==="YouTube"){const u=await ytSearchIcon(x.t);if(u){img=u;icon=true}}
+    if(img){x.img=img;x.icon=icon;x.auto=true;x.u=Date.now();n++}}
+  }catch(e){}
+  save();if(n){afterChange();renderAll()}icBusy=false}
 /* ---------- rendering ---------- */
 function keep(fn){const a=document.activeElement,k=a&&a.matches&&a.matches("[data-f]")?[a.id,a.dataset.id,a.dataset.a,a.dataset.k,a.dataset.v]:null;fn();
   if(!k)return;const all=[...document.querySelectorAll("[data-f]")].filter(e=>e.offsetParent!==null);
   const n=all.find(e=>e.id===k[0]&&e.dataset.id===k[1]&&e.dataset.a===k[2]&&e.dataset.k===k[3]&&e.dataset.v===k[4])||all.find(e=>k[2]&&e.dataset.a===k[2]);if(n)n.focus()}
 function poster(x,extra){
   const pct=x.eps>1?Math.round(x.cur/x.eps*100):0,u=x.img?x.img.replace(/'/g,"%27").replace(/"/g,"%22"):"";
-  const bg=(u?`url('${u}') center/cover,`:"")+ART[x.art%4](x.h);
-  return `<div class="poster ${extra||""}${u?" hasimg":""}" style="background:${bg}"><span class="em">${EMO[x.type]||"✨"}</span><div class="t">${esc(x.t)}</div><div class="tag">${x.cur>0&&x.eps>1?where(x):esc(x.type)+" · "+ATT[x.att]}</div>${pct?`<div class="bar"><i style="width:${pct}%"></i></div>`:""}</div>`}
+  const bg=(u&&!x.icon?`url('${u}') center/cover,`:"")+ART[x.art%4](x.h);
+  return `<div class="poster ${extra||""}${u?" hasimg":""}" style="background:${bg}">${u&&x.icon?`<img class="av" src="${u}" alt="">`:`<span class="em">${EMO[x.type]||"✨"}</span>`}<div class="t">${esc(x.t)}</div><div class="tag">${x.cur>0&&x.eps>1?where(x):esc(x.type)+" · "+ATT[x.att]}</div>${pct?`<div class="bar"><i style="width:${pct}%"></i></div>`:""}</div>`}
 const card=x=>poster(x).replace('<div class="poster','<div data-f data-id="'+x.id+'" tabindex="0" class="poster');
 const tagSpans=x=>x.tags.map(t=>{const m=x.mine.includes(t);return `<span class="${m?"mine":""}">${m?"★ ":""}${esc(t)}</span>`}).join("");
 function row(x){const u=x.img?x.img.replace(/'/g,"%27"):"";
-  return `<div class="row" data-f data-id="${x.id}" tabindex="0"><div class="thumb" style="background:${u?`url('${u}') center/cover,`:""}${ART[x.art%4](x.h)}">${u?"":EMO[x.type]||"✨"}</div><div class="rt"><div class="rn">${esc(x.t)}</div><div class="rm">${esc(x.type)}${S.showTime?" · "+total(x):""} · on ${esc(x.svc)}</div></div>${S.showTags?`<div class="rtags"><span>${ATT[x.att]}</span>${tagSpans(x)}</div>`:""}<div class="rp">${x.watched?"Watched ✓":x.cur>0&&x.eps>1?where(x):x.cur>0?"Started":"New"}</div></div>`}
+  return `<div class="row" data-f data-id="${x.id}" tabindex="0"><div class="thumb" style="background:${u&&!x.icon?`url('${u}') center/cover,`:""}${ART[x.art%4](x.h)}">${u?(x.icon?`<img class="avs" src="${u}" alt="">`:""):EMO[x.type]||"✨"}</div><div class="rt"><div class="rn">${esc(x.t)}</div><div class="rm">${esc(x.type)}${S.showTime?" · "+total(x):""} · on ${esc(x.svc)}</div></div>${S.showTags?`<div class="rtags"><span>${ATT[x.att]}</span>${tagSpans(x)}</div>`:""}<div class="rp">${x.watched?"Watched ✓":x.cur>0&&x.eps>1?where(x):x.cur>0?"Started":"New"}</div></div>`}
 function renderFilters(){
   if(F.len>=LENS.length)F.len=-1;if(F.mood!=="any"&&!MOODS.some(m=>m.k===F.mood))F.mood="any";
   const f=(key,list)=>list.map(a=>`<div class="chip" data-f tabindex="0" data-k="${key}" data-v="${esc(a[0])}" aria-pressed="${String(F[key])===String(a[0])}">${esc(a[1])}</div>`).join("");
@@ -356,7 +390,7 @@ ${AF.img?`<p class="meta">✓ Poster and details filled in. Check them below, th
 <b>How much brain does it need?</b><div class="chips">${Object.keys(ATT).map(v=>ch("aset",v,ATT[v],AF.att===v,"att")).join("")}</div>
 <b>Where we watch it</b><div class="chips">${SVCS.map(s=>ch("aset",s,s,AF.svc===s,"svc")).join("")}</div>
 <div class="frow"><label>Minutes each${inp("AF.m",AF.m,"Minutes","number")}</label><label>Episodes${inp("AF.eps",AF.eps,"Episodes","number")}</label></div>
-<div class="frow">${inp("AF.url",AF.url,"Link to open (optional)")}</div>
+<div class="frow">${inp("AF.url",AF.url,"Link to open (optional)")}</div><p class="meta">Tip: paste a YouTube channel link and we’ll grab its name and icon.</p>
 <div class="acts" style="margin-top:1rem"><div class="btn big" data-f tabindex="0" data-a="aadd">Add to list</div><div class="btn coral" data-f tabindex="0" data-a="close">Cancel</div></div>`}
 async function pickResult(r){
   toast("Getting details…");const d=await tmdb(`/${r.media_type}/${r.id}?append_to_response=external_ids`);if(!d)return toast("Couldn’t load details. Check your TMDB key.");
@@ -381,20 +415,23 @@ ${MOODS.map((o,i)=>`<div class="srow"><span>${esc(o.l)}${o.k==="@movie"?" · all
 <div class="frow">${inp("TMP.ml",TMP.ml,"New mood, e.g. Date night")}<div class="btn sm" data-f tabindex="0" data-a="madd">Add</div></div>
 <b>Open YouTube links with</b><div class="chips">${[["auto","Let the device pick"],["smarttube","SmartTube"],["smarttubebeta","SmartTube (beta)"],["official","Official YouTube"],["custom","Custom app…"]].map(a=>ch("yt",a[0],a[1],S.ytApp===a[0])).join("")}</div>${S.ytApp==="custom"?`<div class="frow">${inp("S.ytPkg",S.ytPkg,"App package name, e.g. com.example.player")}</div>`:""}
 <b>Stremio progress (experimental)</b>${S.stremio&&S.stremio.key?`<div class="srow"><span>Connected as ${esc(S.stremio.email)}</span><div class="btn sm" data-f tabindex="0" data-a="sdisc">Disconnect</div></div><div class="acts"><div class="btn" data-f tabindex="0" data-a="ssync">🔄 Sync progress now</div></div>`:`<div class="frow">${inp("TMP.se",TMP.se,"Stremio email")}</div><div class="frow">${inp("TMP.sp",TMP.sp,"Stremio password","password")}<div class="btn sm" data-f tabindex="0" data-a="sconn">Connect</div></div><p class="meta">Your password isn’t saved. Only a login key stays on this device.</p>`}
+<b>Sync server (optional, gives short codes and is more reliable)</b><div class="frow">${inp("S.syncUrl",S.syncUrl,"https://yourproject-default-rtdb.firebaseio.com")}</div><p class="meta">Leave empty to use the free shared service. See the README to set up your own in a few minutes.</p>
 <b>Posters and details (free TMDB key from themoviedb.org → Settings → API)</b><div class="frow">${inp("S.tmdb",S.tmdb,"Paste your TMDB key")}</div>
 <div class="acts" style="margin-top:1rem"><div class="btn" data-f tabindex="0" data-a="samples">Load sample list</div><div class="btn" data-f tabindex="0" data-a="freset">Reset filter options</div><div class="btn big" data-f tabindex="0" data-a="close">Done</div></div>`}
 
 /* sync panel */
 function codeOf(id){let t;if(/^\d{1,30}$/.test(id))t="D"+BigInt(id).toString(36);else if(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))t="U"+BigInt("0x"+id.replace(/-/g,"")).toString(36);else t="R"+id;return t.toUpperCase()}
-const fmtCode=id=>codeOf(id).match(/.{1,4}/g).join("-");
+const fmtCode=id=>(S.rkind==="fb"?id:codeOf(id)).match(/.{1,4}/g).join("-");
 function idOf(code){const raw=code.trim();if(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw)||/^\d{10,}$/.test(raw))return raw;
   const c=raw.replace(/[\s-]/g,"").toUpperCase(),h=c[0],b=c.slice(1);if(!b||!/^[0-9A-Z]+$/.test(b))return null;
   const n=[...b].reduce((a,ch)=>a*BigInt(36)+BigInt(parseInt(ch,36)),BigInt(0));
   if(h==="D")return n.toString();if(h==="U"){const x=n.toString(16).padStart(32,"0");return x.slice(0,8)+"-"+x.slice(8,12)+"-"+x.slice(12,16)+"-"+x.slice(16,20)+"-"+x.slice(20)}return null}
 function copyText(t){if(hasA&&Android.copy)Android.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t)}
 async function createRoom(){setSt("Creating your sync code…");keep(drawLink);
-  const r=await http("POST",API,JSON.stringify(snap()),JH),rid=(r.loc||"").split("/").pop();
-  if((r.status===201||r.status===200)&&rid){S.room=rid;save();setSt("Ready. Your list is now synced.");renderAll()}else setSt("Couldn’t create a code (error "+r.status+"). Check the internet connection and try again.");
+  if(baseUrl()){const code=genCode(),r=await roomPut(code,"fb",JSON.stringify(snap()));
+    if(r.status===200){S.room=code;S.rkind="fb";save();setSt("Ready. Your list is now synced.");renderAll()}else setSt("Couldn’t create a code on your sync server (error "+r.status+"). "+snip(r.text))}
+  else{const r=await http("POST",API,JSON.stringify(snap()),JH),rid=(r.loc||"").split("/").pop();
+    if((r.status===201||r.status===200)&&rid){S.room=rid;S.rkind="blob";save();setSt("Ready. Your list is now synced.");renderAll()}else setSt("Couldn’t create a code (error "+r.status+"). "+snip(r.text)+" Tip: set up your own sync server in Settings.")}
   keep(drawLink)}
 function drawLink(){
   const join=`<b>${S.room?"Join a different list instead":"Already have a code from another device?"}</b><div class="frow">${inp("TMP.join",TMP.join,"Type the sync code")}<div class="btn" data-f tabindex="0" data-a="join">Join</div></div>`;
@@ -461,7 +498,8 @@ async function act(el){
     toast("Searching…");const r=await tmdb("/search/multi?query="+encodeURIComponent(AF.t));if(!r)return toast("Search failed. Check your TMDB key and connection.");
     RES=(r.results||[]).filter(q=>q.media_type==="movie"||q.media_type==="tv").slice(0,6);if(!RES.length)toast("No matches. You can still add it by hand.");keep(drawAdd);const f=$("#add .res");if(f)f.focus();return}
   case"apick":return pickResult(RES[+v]);
-  case"aadd":if(!AF.t.trim())return toast("Give it a title first.");D.push(mk(AF));afterChange();closeLayer();renderAll();return toast("Added “"+AF.t+"”.");
+  case"aadd":{if(!AF.t.trim()&&isChannelUrl(AF.url)){toast("Looking up the channel…");const c=await ytChannelInfo(AF.url);if(c){AF.t=c.title;AF.img=c.img;AF.icon=true;AF.type="YouTube";AF.svc="YouTube"}}
+    if(!AF.t.trim())return toast("Give it a title first.");const it=mk(AF);if(AF.icon)it.auto=true;D.push(it);afterChange();closeLayer();renderAll();toast("Added “"+AF.t+"”.");return ensureIcons()}
   case"step":{const p=x.cur>0?pos(x):[1,0];let sn=p[0],ep=p[1];if(v==="sn-")sn--;if(v==="sn+")sn++;if(v==="ep-")ep--;if(v==="ep+")ep++;applySE(x,sn,ep);keep(drawDetail);return renderAll()}
   case"yt":S.ytApp=v;save();return keep(drawSet);
   case"sconn":{const em=(TMP.se||"").trim();if(!em||!TMP.sp)return toast("Enter your Stremio email and password.");toast("Connecting…");const k=await stremioLogin(em,TMP.sp);TMP.sp="";if(!k)return toast("Couldn’t sign in to Stremio. Check your email and password.");S.stremio={key:k,email:em};save();keep(drawSet);toast("Connected to Stremio.");return stremioSync(false)}
@@ -476,9 +514,11 @@ async function act(el){
   case"madd":{const l=(TMP.ml||"").trim();if(!l)return toast("Type a mood name.");if(!MOODS.some(m=>m.k===l))MOODS.push({k:l,l});TMP.ml="";touchShared();keep(drawSet);return renderAll()}
   case"freset":LENS=defLens();MOODS=defMoods();touchShared();keep(drawSet);return renderAll();
   case"mkroom":return createRoom();
-  case"join":{const id=idOf(TMP.join||"");if(!id)return setSt("That code doesn’t look right. Check it and try again.");setSt("Joining…");
-    const g=await http("GET",API+"/"+id,"",{Accept:"application/json"});if(g.status!==200)return setSt("Couldn’t find that code (error "+g.status+").");
-    try{merge(JSON.parse(g.text));S.room=id;TMP.join="";save();await syncNow();renderAll();keep(drawLink)}catch(e){setSt("That code has unexpected data.")}return}
+  case"join":{const raw=(TMP.join||"").replace(/[\s-]/g,"").toUpperCase(),isFb=/^[A-HJ-NP-Z2-9]{12}$/.test(raw);
+    if(isFb&&!baseUrl())return setSt("This code needs the sync server. Add its address in Settings first.");
+    const id=isFb?raw:idOf(TMP.join||""),kind=isFb?"fb":"blob";if(!id)return setSt("That code doesn’t look right. Check it and try again.");setSt("Joining…");
+    const g=await roomGet(id,kind);if(g.status!==200)return setSt("Couldn’t find that code (error "+g.status+"). "+snip(g.text));
+    try{merge(JSON.parse(g.text));S.room=id;S.rkind=kind;TMP.join="";save();await syncNow();renderAll();keep(drawLink)}catch(e){setSt("That code has unexpected data.")}return}
   case"sync":await syncNow();return;
   case"copy":copyText(fmtCode(S.room));return toast("Code copied.");
   case"share":return Android.share("Join my What 2 Watch list with this sync code: "+fmtCode(S.room));
@@ -522,7 +562,9 @@ const OBJ={AF:()=>AF,S:()=>S,TMP:()=>TMP,IT:()=>CUR,SE:()=>({})};
 document.addEventListener("input",e=>{const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;const p=b.split(".");OBJ[p[0]]()[p[1]]=e.target.type==="number"?(+e.target.value||0):e.target.value});
 document.addEventListener("change",e=>{const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;if(b==="SE.sn"||b==="SE.ep"){const p=CUR.cur>0?pos(CUR):[1,0],v=+e.target.value||0;applySE(CUR,b==="SE.sn"?v:p[0],b==="SE.sn"?p[1]:v);keep(drawDetail);renderAll();return}
   const o=b.split(".")[0];
-  if(o==="S")save();if(o==="IT"){touch(CUR);renderRail();const d=$("#dp");if(d)d.innerHTML=poster(CUR)}});
+  if(o==="S")save();if(o==="IT"){if(b==="IT.img"){CUR.icon=false;CUR.auto=false}if(b==="IT.url"){CUR.ytTry=0;if(CUR.auto){CUR.img="";CUR.icon=false;CUR.auto=false}}
+    touch(CUR);renderRail();const d=$("#dp");if(d)d.innerHTML=poster(CUR);
+    if(b==="IT.url")ensureIcons().then(()=>{const d2=$("#dp");if(d2&&CUR)d2.innerHTML=poster(CUR)})}});
 document.addEventListener("focusin",e=>{const t=e.target;if(!t.scrollIntoView||!t.closest)return;
   if(t.parentElement&&t.parentElement.classList.contains("rail"))t.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});
   else if(t.classList.contains("row"))t.scrollIntoView({block:"center",behavior:"smooth"});
@@ -532,6 +574,7 @@ renderAll();
 const first=$("#rail .poster")||$("#spinBtn");if(first&&!hasA||isTv)first.focus();
 if(S.room)syncNow(true);
 stremioSync(true);
+ensureIcons();
 </script>
 </body>
 </html>

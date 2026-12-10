@@ -1,4 +1,4 @@
-# What 2 Watch (beta 0.2)
+# What 2 Watch (beta 0.3)
 
 ## Updating your GitHub repo
 1. Upload everything in this folder over the existing files (Add file > Upload files), including `app/w2w-debug.keystore` and the `.github` folder (or edit `.github/workflows/build.yml` by hand and paste in the new one). Commit.
@@ -16,3 +16,17 @@ This build is signed with a fixed key, so future builds install right over it an
 ## Notes
 - Sync uses a free shared service (jsonblob.com). Anyone with your sync code can edit your list.
 - Stremio progress sync uses Stremio's unofficial web API and may break if they change it.
+
+## If "Create a code" fails: set up your own free sync server (about 5 minutes)
+The default shared service can block requests. A free Firebase database is dependable and also gives short codes like `K7QM-4TXP-2HNA`.
+1. Go to console.firebase.google.com, sign in with a Google account, click **Create a project** (any name, turn analytics off).
+2. Left menu: **Build > Realtime Database > Create database**. Pick any location, choose **locked mode**, then Enable.
+3. Open the **Rules** tab, replace everything with the text below, and click **Publish**:
+   `{"rules":{"rooms":{"$room":{".read":true,".write":true}}}}`
+4. On the **Data** tab, copy the address at the top (looks like `https://yourname-default-rtdb.firebaseio.com`).
+5. Paste it between the quotes in `app/src/main/assets/config.js` in your GitHub repo (pencil icon > edit > commit). The next build has it built in for every device.
+   (Or paste it into Settings > Sync server on each device.)
+Nobody can list your rooms; only someone with your full code can open your list.
+
+## YouTube icons
+Paste a YouTube channel link (for example `https://www.youtube.com/@name`) when adding or editing a title and the channel icon is fetched automatically. Video links get their thumbnail. Titles without a link get a best-effort icon search.
