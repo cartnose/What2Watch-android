@@ -24,6 +24,7 @@
     </queries>
 
     <application
+        android:hardwareAccelerated="true"
         android:label="What 2 Watch"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"

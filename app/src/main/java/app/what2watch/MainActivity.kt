@@ -36,6 +36,14 @@ class MainActivity : Activity() {
         val s = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
+        web.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+        web.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+        web.isVerticalScrollBarEnabled = false
+        web.isHorizontalScrollBarEnabled = false
+        s.setSupportZoom(false)
+        s.builtInZoomControls = false
+        s.textZoom = 100
+        s.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         web.webViewClient = WebViewClient()
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(Bridge(), "Android")
@@ -238,7 +246,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun http(id: Int, method: String, url: String, headers: String, body: String) {
+        fun http(id: Int, method: String, url: String, headers: String, body: String, limit: Int) {
             thread {
                 var status = 0
                 var text = ""
@@ -262,7 +270,20 @@ class MainActivity : Activity() {
                     status = c.responseCode
                     loc = c.getHeaderField("Location") ?: ""
                     val st = if (status >= 400) c.errorStream else c.inputStream
-                    text = st?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    if (limit > 0 && st != null) {
+                        val r = st.bufferedReader(Charsets.UTF_8)
+                        val buf = CharArray(limit)
+                        var n = 0
+                        while (n < limit) {
+                            val k = r.read(buf, n, limit - n)
+                            if (k < 0) break
+                            n += k
+                        }
+                        text = String(buf, 0, n)
+                        c.disconnect()
+                    } else {
+                        text = st?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    }
                 } catch (e: Exception) {
                     status = 0
                     text = e.toString()

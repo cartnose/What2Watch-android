@@ -1,4 +1,4 @@
-# What 2 Watch (beta 0.4)
+# What 2 Watch (beta 0.5)
 
 ## Updating your GitHub repo
 1. Upload everything in this folder over the existing files (Add file > Upload files), including `app/w2w-debug.keystore` and the `.github` folder (or edit `.github/workflows/build.yml` by hand and paste in the new one). Commit.
@@ -41,3 +41,6 @@ The online sync options remain under "Online sync (advanced)".
 
 ## Typing on TV
 On Fire TV / Google TV the app uses its own built-in keyboard (press OK on a text box). Settings > Typing on TV can switch back to the system keyboard.
+
+## Performance on Fire TV sticks
+The app switches on "Performance mode" automatically on TVs (Settings > Performance mode to change it). It turns off the animated star background, shadows, blur and slide animations, and scrolls instantly. If it is still slow, open Settings, scroll to the bottom, and note the "Browser engine" line, then tell me what it says along with your Fire Stick model.
