@@ -1,4 +1,4 @@
-# What 2 Watch (beta 0.5)
+# What 2 Watch (beta 0.6)
 
 ## Updating your GitHub repo
 1. Upload everything in this folder over the existing files (Add file > Upload files), including `app/w2w-debug.keystore` and the `.github` folder (or edit `.github/workflows/build.yml` by hand and paste in the new one). Commit.
@@ -44,3 +44,9 @@ On Fire TV / Google TV the app uses its own built-in keyboard (press OK on a tex
 
 ## Performance on Fire TV sticks
 The app switches on "Performance mode" automatically on TVs (Settings > Performance mode to change it). It turns off the animated star background, shadows, blur and slide animations, and scrolls instantly. If it is still slow, open Settings, scroll to the bottom, and note the "Browser engine" line, then tell me what it says along with your Fire Stick model.
+
+## In-app updates
+Menu (swipe from the left, press Left on the remote, or press the remote's Menu button) > Check for updates. The app asks GitHub for your latest release and, if its build number is higher than the installed one, downloads and opens the installer. Your repository name is filled in automatically by the build. The first time, Android asks you to allow installs from What 2 Watch (Fire TV: Settings > My Fire TV > Developer options > Install unknown apps > What 2 Watch). Version 0.6 itself must be installed manually once; later versions can update from inside the app.
+
+## Remote control
+Hold Up/Down to scroll continuously. Menu opens the side menu, Play/Pause spins, Fast-forward/Rewind jump a page. Back twice exits the app. On TVs text boxes use the system keyboard; if it ever fails to appear, Settings > Typing on TV > Built-in keyboard (backup).

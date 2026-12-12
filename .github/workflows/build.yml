@@ -17,6 +17,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
+      - name: Write build info
+        run: echo "window.W2W_REPO=\"${{ github.repository }}\";" > app/src/main/assets/buildinfo.js
       - name: Build APK
         run: gradle assembleDebug --no-daemon
       - name: Name the APK

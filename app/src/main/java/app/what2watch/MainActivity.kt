@@ -6,13 +6,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -140,11 +145,18 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_LEFT -> "ArrowLeft"
             KeyEvent.KEYCODE_DPAD_RIGHT -> "ArrowRight"
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "Enter"
+            KeyEvent.KEYCODE_MENU -> "Menu"
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY -> "Play"
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_PAGE_DOWN -> "PageDown"
+            KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_PAGE_UP -> "PageUp"
             else -> null
         }
         if (key != null) {
-            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
-                web.evaluateJavascript("window.w2wKey('$key')", null)
+            if (e.action == KeyEvent.ACTION_DOWN) {
+                val rep = e.repeatCount > 0
+                if (!rep || key.startsWith("Arrow") || key.startsWith("Page")) {
+                    web.evaluateJavascript("window.w2wKey('$key',$rep)", null)
+                }
             }
             return true
         }
@@ -183,6 +195,108 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
             }
             return ""
+        }
+
+        @JavascriptInterface
+        fun tap(x: Float, y: Float) {
+            runOnUiThread {
+                web.requestFocus()
+                val t = SystemClock.uptimeMillis()
+                val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
+                web.dispatchTouchEvent(down)
+                down.recycle()
+                val up = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0)
+                web.dispatchTouchEvent(up)
+                up.recycle()
+                web.postDelayed({
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
+                }, 300)
+            }
+        }
+
+        @JavascriptInterface
+        fun appInfo(): String {
+            return try {
+                val pi = packageManager.getPackageInfo(packageName, 0)
+                @Suppress("DEPRECATION")
+                val code = pi.versionCode
+                JSONObject().put("code", code).put("name", pi.versionName ?: "").toString()
+            } catch (e: Exception) {
+                "{}"
+            }
+        }
+
+        @JavascriptInterface
+        fun download(url: String) {
+            thread {
+                try {
+                    val dir = File(cacheDir, "updates")
+                    dir.mkdirs()
+                    val f = File(dir, "update.apk")
+                    if (f.exists()) f.delete()
+                    val c = URL(url).openConnection() as HttpURLConnection
+                    c.connectTimeout = 15000
+                    c.readTimeout = 30000
+                    c.instanceFollowRedirects = true
+                    c.setRequestProperty("User-Agent", "What2Watch-updater")
+                    val total = c.contentLength
+                    c.inputStream.use { input ->
+                        f.outputStream().use { out ->
+                            val buf = ByteArray(32768)
+                            var read = 0L
+                            var last = -1
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                read += n
+                                if (total > 0) {
+                                    val p = (read * 100 / total).toInt()
+                                    if (p != last && p % 5 == 0) {
+                                        last = p
+                                        runOnUiThread { web.evaluateJavascript("window.w2wDl($p,false)", null) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    runOnUiThread { web.evaluateJavascript("window.w2wDl(100,true)", null) }
+                } catch (e: Exception) {
+                    runOnUiThread { web.evaluateJavascript("window.w2wDl(-1,false)", null) }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun install() {
+            runOnUiThread {
+                fun report(s: String) = web.evaluateJavascript("window.w2wInstall('$s')", null)
+                val f = File(File(cacheDir, "updates"), "update.apk")
+                if (!f.exists()) { report("fail"); return@runOnUiThread }
+                if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                        report("perm")
+                    } catch (e: Exception) {
+                        report("permfail")
+                    }
+                    return@runOnUiThread
+                }
+                try {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", f)
+                    val i = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(i)
+                    report("ok")
+                } catch (e: Exception) {
+                    report("fail")
+                }
+            }
         }
 
         @JavascriptInterface

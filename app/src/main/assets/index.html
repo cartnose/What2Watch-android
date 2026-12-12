@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
+<script src="buildinfo.js"></script>
 <style>
 
 :root{--bg:#12151f;--bg2:#252c3d;--ink:#fff8e7;--muted:#a9b2c9;--sun:#ffd23f;--coral:#ff6b8b;--mint:#5eead4;--sky:#7cc4ff;color-scheme:dark;
@@ -135,6 +136,7 @@ input[type=number]{width:5.5rem;flex:0 0 5.5rem;text-align:center;padding:.5rem 
 .dpanel h2{margin:0 0 .5rem;font-size:1.7rem}.dpanel .btn{justify-content:flex-start;width:100%}
 .stepper{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.7rem 0 .2rem}
 .stepper b{margin:0 .2rem 0 .6rem;color:var(--muted)}
+.countrow{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.countrow .btn{font-size:1.1rem;padding:.35rem .9rem}
 .kbbox{width:100%;max-width:60rem;text-align:center}.kbbox h2{font-size:1.6rem;margin:0}
 .kbval{font-size:2rem;min-height:3.4rem;background:#ffffff14;border-radius:1rem;padding:.4rem 1rem;margin:.6rem 0 1rem;word-break:break-all;text-align:left}
 .kbrow{display:flex;justify-content:center;gap:.4rem;margin:.4rem 0;flex-wrap:wrap}
@@ -180,7 +182,7 @@ input[type=number]{width:5.5rem;flex:0 0 5.5rem;text-align:center;padding:.5rem 
     <div class="grp"><b>How long can we sit?</b><div class="chips" id="fLen"></div></div>
     <div class="grp"><b>What’s the mood?</b><div class="chips" id="fMood"></div></div>
   </div>
-  <div class="count" id="count"></div>
+  <div class="countrow"><div class="count" id="count"></div><div class="btn sm" id="sortBtn" data-f tabindex="0"></div></div>
   <div id="empty" hidden><p class="meta">Your list is empty. Swipe in from the left (or press Left on the remote) and choose Add to list, or load a sample list to try things out.</p><div class="btn" data-f tabindex="0" data-a="samples">Load sample list</div></div>
   <div class="rail" id="rail"></div>
   <div id="list"></div>
@@ -197,11 +199,12 @@ input[type=number]{width:5.5rem;flex:0 0 5.5rem;text-align:center;padding:.5rem 
 <div class="layer" id="link" hidden><div class="form" id="linkBody"></div></div>
 <div class="layer" id="add" hidden><div class="form" id="addBody"></div></div>
 <div class="layer" id="set" hidden><div class="form" id="setBody"></div></div>
+<div class="layer" id="update" hidden><div class="form" id="updateBody"></div></div>
 <div class="layer" id="watched" hidden><div class="form" id="watchedBody"></div></div>
 <div class="layer" id="kb" hidden><div class="kbbox" id="kbBody"></div></div>
-<div class="drawer" id="drawer"><div class="dpanel"><h2 class="d">Menu</h2><div class="btn" id="addBtn" data-f tabindex="0">＋ Add to list</div><div class="btn" id="watchedBtn" data-f tabindex="0">✓ Watched</div><div class="btn" id="setBtn" data-f tabindex="0">⚙️ Settings</div><p class="meta">Press Right or swipe left to hide this menu.</p></div><div class="dscrim"></div></div>
+<div class="drawer" id="drawer"><div class="dpanel"><h2 class="d">Menu</h2><div class="btn" id="addBtn" data-f tabindex="0">＋ Add to list</div><div class="btn" id="watchedBtn" data-f tabindex="0">✓ Watched</div><div class="btn" id="setBtn" data-f tabindex="0">⚙️ Settings</div><div class="btn" id="updBtn" data-f tabindex="0">⬆️ Check for updates</div><p class="meta">Press Right or swipe left to hide this menu.</p></div><div class="dscrim"></div></div>
 <div id="toast"></div>
-<div class="hint"><span><b>Arrow keys</b> move</span><span><b>OK</b> select</span><span><b>Back</b> close</span><span><b>Left</b> at the edge opens the menu</span></div>
+<div class="hint"><span><b>Arrow keys</b> move</span><span><b>OK</b> select</span><span><b>Back</b> close</span><span><b>Menu</b> button or <b>Left</b> at the edge opens the menu</span><span><b>Play</b> spins</span><span><b>Hold</b> up/down to scroll</span></div>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -219,8 +222,9 @@ const KEY="w2w.v1",API="https://jsonblob.com/api/jsonBlob",TM="https://api.themo
 const defLens=()=>[{l:"Under 40 min",min:0,max:39},{l:"About an hour",min:40,max:80},{l:"Movie night",min:81,max:9999}];
 const defMoods=()=>[{k:"@movie",l:"Movie night"},{k:"Scary",l:"Scary"},{k:"Funny",l:"Funny"},{k:"Cozy",l:"Cozy"},{k:"Mind-bendy",l:"Mind-bendy"},{k:"Epic",l:"Epic"}];
 let D=[],LENS=defLens(),MOODS=defMoods(),FU=0;
-let S={showNow:true,showHint:isTv,showTime:true,showTags:true,showWatched:false,hiddenTags:[],hiddenTypes:[],tmdb:"",room:"",view:"rail",ytApp:"auto",ytPkg:"",stremio:null,syncUrl:"",rkind:"",peerKey:"",peers:[],kb:"builtin",perf:"auto"};
+let S={showNow:true,showHint:isTv,showTime:true,showTags:true,showWatched:false,hiddenTags:[],hiddenTypes:[],tmdb:"",room:"",view:"list",ytApp:"auto",ytPkg:"",stremio:null,syncUrl:"",rkind:"",peerKey:"",peers:[],kb:"system",perf:"auto",sort:"az",repo:"",v6:0};
 try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j){D=j.D||[];LENS=j.LENS||LENS;MOODS=j.MOODS||MOODS;FU=j.FU||0;S=Object.assign(S,j.S||{})}}catch(e){}
+if(!S.v6){S.view="list";S.kb="system";S.v6=1}
 let PERFON=false;
 const F={att:"any",len:-1,mood:"any"};
 let stack=[],CUR=null,editing=false,AF={},RES=[],TMP={},picked=null,vetoed=new Set(),vetoes={me:1,them:1},SYNC_ST="",busy=false,pushT=0,spinT=0,peerT=0;
@@ -230,7 +234,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({D,LENS,MOODS,FU,S})
 function afterChange(){save();if(S.peers.length){clearTimeout(peerT);peerT=setTimeout(()=>peersAll(true),2500)}if(S.room){clearTimeout(pushT);pushT=setTimeout(()=>syncNow(true),1500)}}
 function touch(x){x.u=Date.now();afterChange()}
 function touchShared(){FU=Date.now();afterChange()}
-function mk(o){return{id:o.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:o.t,type:o.type||"Movie",att:o.att||"casual",m:o.m==null?45:o.m,eps:o.eps||1,cur:o.cur||0,svc:o.svc||"Stremio",h:o.h==null?Math.floor(Math.random()*360):o.h,tags:o.tags||[],mine:o.mine||[],img:o.img||"",icon:!!o.icon,ongoing:!!o.ongoing,url:o.url||"",imdb:o.imdb||"",seasons:o.seasons||null,pu:0,art:0,watched:false,del:false,u:Date.now()}}
+function mk(o){return{id:o.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:o.t,type:o.type||"Movie",att:o.att||"casual",m:o.m==null?45:o.m,eps:o.eps||1,cur:o.cur||0,svc:o.svc||"Stremio",h:o.h==null?Math.floor(Math.random()*360):o.h,tags:o.tags||[],mine:o.mine||[],img:o.img||"",icon:!!o.icon,added:Date.now(),ongoing:!!o.ongoing,url:o.url||"",imdb:o.imdb||"",seasons:o.seasons||null,pu:0,art:0,watched:false,del:false,u:Date.now()}}
 const SAMPLES=[["Severance","Series","focus",55,19,6,"Stremio",200,"Mind-bendy,Thriller"],["Planet Earth III","Documentary","zone",50,8,0,"Stremio",140,"Cozy,Nature"],["Nathan for You","Series","casual",22,32,11,"Stremio",30,"Funny"],["Nanette","Stand-up","focus",69,1,0,"Netflix",320,"Funny,Heavy"],["Into the Spider-Verse","Movie","casual",117,1,0,"Stremio",350,"Epic,Heartfelt"],["Bob’s Burgers","Series","zone",22,250,48,"Stremio",12,"Cozy,Funny"],["Hot Ones","YouTube","zone",25,20,3,"YouTube",5,"Funny"],["Arcane","Series","focus",42,18,7,"Netflix",280,"Epic"],["Mulholland Drive","Movie","focus",147,1,0,"Stremio",260,"Mind-bendy,Mystery"],["Baby J","Stand-up","casual",64,1,0,"Netflix",50,"Funny"],["Great British Bake Off","Series","zone",60,60,0,"Stremio",330,"Cozy"],["Fantastic Mr. Fox","Movie","casual",87,1,0,"Stremio",25,"Funny,Cozy"],["Midsommar","Movie","focus",148,1,0,"Stremio",60,"Scary,Folk horror"],["The Haunting of Hill House","Series","focus",55,10,0,"Netflix",260,"Scary,Heartfelt"],["Shaun of the Dead","Movie","casual",99,1,0,"Stremio",100,"Funny,Scary"]];
 function loadSamples(){SAMPLES.forEach((s,i)=>{const id="sample"+i;if(D.some(x=>x.id===id))return;D.push(mk({id,t:s[0],type:s[1],att:s[2],m:s[3],eps:s[4],cur:s[5],svc:s[6],h:s[7],tags:s[8].split(",")}))});afterChange()}
 const vis=x=>!x.del&&!S.hiddenTypes.includes(x.type)&&!x.tags.some(t=>S.hiddenTags.includes(t));
@@ -352,6 +356,11 @@ async function ensureIcons(){if(icBusy)return;icBusy=true;let n=0;
   save();if(n){afterChange();renderAll()}icBusy=false}
 function applyPerf(){PERFON=S.perf==="on"||(S.perf==="auto"&&isTv);document.documentElement.classList.toggle("perf",PERFON)}
 const imgU=u=>u?u.replace(/(googleusercontent\.com\/[^=]*)=s\d+/,"$1=s240"):"";
+const SORTS=[["az","A → Z"],["za","Z → A"],["new","Newest added"],["old","Oldest added"],["short","Shortest first"],["long","Longest first"]];
+const tot=x=>x.ongoing||!x.m?-1:x.m*x.eps;
+function sortItems(a){const k=S.sort,c=(p,q)=>p.t.localeCompare(q.t,undefined,{sensitivity:"base"}),ad=x=>x.added||x.u||0;
+  const f=k==="za"?(p,q)=>c(q,p):k==="new"?(p,q)=>ad(q)-ad(p):k==="old"?(p,q)=>ad(p)-ad(q):k==="short"?(p,q)=>(tot(p)<0?1e9:tot(p))-(tot(q)<0?1e9:tot(q))||c(p,q):k==="long"?(p,q)=>tot(q)-tot(p)||c(p,q):c;
+  return a.slice().sort(f)}
 /* ---------- rendering ---------- */
 function keep(fn){const a=document.activeElement,k=a&&a.matches&&a.matches("[data-f]")?[a.id,a.dataset.id,a.dataset.a,a.dataset.k,a.dataset.v]:null;fn();
   if(!k)return;const all=[...document.querySelectorAll("[data-f]")].filter(e=>e.offsetParent!==null);
@@ -373,13 +382,14 @@ function renderFilters(){
 function renderRail(){
   const all=D.filter(vis),items=all.filter(x=>!x.watched&&filt(x)),list=S.view==="list",now=all.filter(x=>x.cur>0&&!x.watched);
   $("#empty").hidden=D.some(x=>!x.del);
-  $("#nowSec").hidden=!S.showNow||!now.length||list;$("#nowRail").innerHTML=now.map(card).join("");
+  $("#nowSec").hidden=!S.showNow||!now.length||list;$("#nowRail").innerHTML=sortItems(now).map(card).join("");
   $("#count").textContent=!D.some(x=>!x.del)?"":items.length?`${items.length} ${items.length===1?"thing matches":"things match"} tonight’s mood`:"Nothing matches. Loosen a filter to see more.";
   $("#rail").hidden=list||!D.some(x=>!x.del);$("#list").hidden=!list;
-  $("#rail").innerHTML=items.filter(x=>!x.cur).map(card).join("");
-  $("#list").innerHTML=(S.showWatched?all.filter(filt):items).map(row).join("")}
+  $("#rail").innerHTML=sortItems(items.filter(x=>!x.cur)).map(card).join("");
+  $("#list").innerHTML=sortItems(S.showWatched?all.filter(filt):items).map(row).join("")}
 function renderAll(){keep(()=>{renderFilters();renderRail();
   $("#viewBtn").textContent=S.view==="list"?"🎠 Carousel view":"📋 List view";
+  $("#sortBtn").textContent="⇅ Sort: "+(SORTS.find(a=>a[0]===S.sort)||SORTS[0])[1];
   $("#syncBtn").textContent=(S.peers.length||S.room)?"🔗 Synced":"🔗 Sync";
   $(".hint").hidden=!S.showHint})}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3200)}
@@ -430,7 +440,7 @@ window.w2wLaunchFailed=()=>toast("Couldn’t open that app. Is it installed on t
 /* add */
 const defAF=()=>({t:"",type:"Movie",att:"casual",m:100,eps:1,svc:"Stremio",url:"",img:"",imdb:"",tags:[]});
 function drawAdd(){
-  $("#addBody").innerHTML=`<h2 class="d">Add to the list</h2>
+  $("#addBody").innerHTML=`<h2 class="d">${AF.watched?"Add something we’ve already watched":"Add to the list"}</h2>
 <div class="frow">${inp("AF.t",AF.t,"Title")}<div class="btn" data-f tabindex="0" data-a="asearch">🔍 Find it</div></div>
 ${S.tmdb?"":`<p class="meta">Tip: add a free TMDB key in Settings to find posters and details automatically.</p>`}
 ${RES.map((r,i)=>`<div class="res" data-f tabindex="0" data-a="apick" data-v="${i}">${r.poster_path?`<img src="https://image.tmdb.org/t/p/w92${r.poster_path}" alt="">`:`<img alt="">`}<div><div class="rn">${esc(r.title||r.name)}</div><div class="rm">${r.media_type==="movie"?"Movie":"Series"} · ${esc((r.release_date||r.first_air_date||"").slice(0,4))}</div></div></div>`).join("")}
@@ -441,7 +451,7 @@ ${AF.img?`<p class="meta">✓ Poster and details filled in. Check them below, th
 <div class="frow"><label>Minutes each${inp("AF.m",AF.m,"Minutes","number")}</label><label>Episodes${inp("AF.eps",AF.eps,"Episodes","number")}</label></div>
 <div class="chips">${ch("avaries","1","Length varies",AF.m===0)}${ch("aongoing","1","Ongoing (no fixed episode count)",AF.ongoing)}</div>
 <div class="frow">${inp("AF.url",AF.url,"Link to open (optional)")}</div><p class="meta">Tip: paste a YouTube channel link and we’ll grab its name and icon.</p>
-<div class="acts" style="margin-top:1rem"><div class="btn big" data-f tabindex="0" data-a="aadd">Add to list</div><div class="btn coral" data-f tabindex="0" data-a="close">Cancel</div></div>`}
+<div class="acts" style="margin-top:1rem"><div class="btn big" data-f tabindex="0" data-a="aadd">${AF.watched?"Add to Watched":"Add to list"}</div><div class="btn coral" data-f tabindex="0" data-a="close">Cancel</div></div>`}
 async function pickResult(r){
   toast("Getting details…");const d=await tmdb(`/${r.media_type}/${r.id}?append_to_response=external_ids`);if(!d)return toast("Couldn’t load details. Check your TMDB key.");
   const gn=(d.genres||[]).map(g=>g.name),tags=[];
@@ -465,15 +475,39 @@ ${MOODS.map((o,i)=>`<div class="srow"><span>${esc(o.l)}${o.k==="@movie"?" · all
 <div class="frow">${inp("TMP.ml",TMP.ml,"New mood, e.g. Date night")}<div class="btn sm" data-f tabindex="0" data-a="madd">Add</div></div>
 <b>Open YouTube links with</b><div class="chips">${[["auto","Let the device pick"],["smarttube","SmartTube"],["smarttubebeta","SmartTube (beta)"],["official","Official YouTube"],["custom","Custom app…"]].map(a=>ch("yt",a[0],a[1],S.ytApp===a[0])).join("")}</div>${S.ytApp==="custom"?`<div class="frow">${inp("S.ytPkg",S.ytPkg,"App package name, e.g. com.example.player")}</div>`:""}
 <b>Stremio progress (experimental)</b>${S.stremio&&S.stremio.key?`<div class="srow"><span>Connected as ${esc(S.stremio.email)}</span><div class="btn sm" data-f tabindex="0" data-a="sdisc">Disconnect</div></div><div class="acts"><div class="btn" data-f tabindex="0" data-a="ssync">🔄 Sync progress now</div></div>`:`<div class="frow">${inp("TMP.se",TMP.se,"Stremio email")}</div><div class="frow">${inp("TMP.sp",TMP.sp,"Stremio password","password")}<div class="btn sm" data-f tabindex="0" data-a="sconn">Connect</div></div><p class="meta">Your password isn’t saved. Only a login key stays on this device.</p>`}
-${isTv?`<b>Typing on TV</b><div class="chips">${ch("kb","builtin","Built-in keyboard",S.kb!=="system")}${ch("kb","system","System keyboard",S.kb==="system")}</div>`:""}
+${isTv?`<b>Typing on TV</b><div class="chips">${ch("kb","system","System keyboard",S.kb==="system")}${ch("kb","builtin","Built-in keyboard (backup)",S.kb!=="system")}</div>`:""}
 <b>Performance mode (turns off slow visual effects)</b><div class="chips">${[["auto","Auto (on for TVs)"],["on","On"],["off","Off"]].map(a=>ch("perf",a[0],a[1],S.perf===a[0])).join("")}</div>
 <b>Sync server (optional, gives short codes and is more reliable)</b><div class="frow">${inp("S.syncUrl",S.syncUrl,"https://yourproject-default-rtdb.firebaseio.com")}</div><p class="meta">Leave empty to use the free shared service. See the README to set up your own in a few minutes.</p>
 <b>Posters and details (free TMDB key from themoviedb.org → Settings → API)</b><div class="frow">${inp("S.tmdb",S.tmdb,"Paste your TMDB key")}</div>
 <p class="meta">Browser engine: ${esc((navigator.userAgent.match(/Chrome\/[\d.]+/)||["unknown"])[0])}</p>
 <div class="acts" style="margin-top:1rem"><div class="btn" data-f tabindex="0" data-a="samples">Load sample list</div><div class="btn" data-f tabindex="0" data-a="freset">Reset filter options</div><div class="btn big" data-f tabindex="0" data-a="close">Done</div></div>`}
 
+let UPD={st:"idle",msg:"",rel:null};
+const appInfo=()=>{try{return JSON.parse(Android.appInfo())}catch(e){return{}}};
+const repoName=()=>(S.repo||window.W2W_REPO||"").trim();
+function drawUpdate(){const info=hasA&&Android.appInfo?appInfo():{},repo=repoName();
+  $("#updateBody").innerHTML=`<h2 class="d">App updates</h2><p class="meta">Installed: build ${esc(info.code||"unknown")} ${info.name?`(version ${esc(info.name)})`:""}</p>
+${repo?`<p class="meta">Looking at github.com/${esc(repo)}</p>`:`<p class="meta">Enter your GitHub username and repository name so the app knows where your releases are:</p><div class="frow">${inp("S.repo",S.repo,"owner/repository")}</div>`}
+<p class="meta" id="updMsg">${esc(UPD.msg)}</p>
+<div class="acts">${UPD.st==="found"?`<div class="btn big" data-f tabindex="0" data-a="udl">⬇ Download and install</div>`:""}${UPD.st==="ready"?`<div class="btn big" data-f tabindex="0" data-a="uinst">Install now</div>`:""}<div class="btn" data-f tabindex="0" data-a="ucheck">🔄 Check again</div><div class="btn" data-f tabindex="0" data-a="close">Close</div></div>`}
+async function checkUpdate(){const repo=repoName();
+  if(!repo){UPD={st:"idle",msg:"Enter your repository first, like yourname/yourrepo.",rel:null};return keep(drawUpdate)}
+  UPD={st:"checking",msg:"Checking for updates…",rel:null};keep(drawUpdate);
+  const r=await http("GET","https://api.github.com/repos/"+repo+"/releases/latest","",{Accept:"application/vnd.github+json"});
+  const done=m=>{UPD.st="idle";UPD.msg=m;keep(drawUpdate)};
+  if(r.status===404)return done("No releases found. Check that the repository is public and spelled owner/name.");
+  if(r.status!==200)return done("Couldn’t reach GitHub (error "+r.status+"). Try again in a moment.");
+  let j;try{j=JSON.parse(r.text)}catch(e){return done("GitHub sent a reply the app couldn’t read.")}
+  const n=parseInt(String(j.tag_name||"").replace(/\D/g,""))||0,cur=+(hasA&&Android.appInfo?appInfo().code:0)||0,as=(j.assets||[]).find(a=>/\.apk$/i.test(a.name));
+  if(!as)return done("The latest release has no APK file attached.");
+  if(n>cur){UPD={st:"found",msg:"Update available: "+(j.name||j.tag_name)+" (you have build "+cur+").",rel:{url:as.browser_download_url,n}};keep(drawUpdate);const b=$("#update [data-a=udl]");if(b)b.focus()}
+  else done("You’re up to date (build "+cur+").")}
+window.w2wDl=(p,fin)=>{if(p<0){UPD.st="found";UPD.msg="The download failed. Check the connection and try again."}else if(fin){UPD.st="ready";UPD.msg="Downloaded. Opening the installer…";if(hasA&&Android.install)Android.install()}else UPD.msg="Downloading… "+p+"%";
+  const e=$("#updMsg");if(e)e.textContent=UPD.msg;if(fin||p<0)keep(drawUpdate)};
+window.w2wInstall=st=>{UPD.msg=st==="ok"?"Follow the installer prompt on screen. The app will restart when it’s done.":st==="perm"?"Allow installs from What 2 Watch on the screen that opened, come back, then press Install now.":st==="permfail"?"Turn on “Install unknown apps” for What 2 Watch in your device settings (Fire TV: Settings, My Fire TV, Developer options), then press Install now.":"The installer couldn’t be opened. Press Install now to try again.";
+  const e=$("#updMsg");if(e)e.textContent=UPD.msg};
 function drawWatched(){const w=D.filter(x=>!x.del&&x.watched);
-  $("#watchedBody").innerHTML=`<h2 class="d">Watched</h2><p class="meta">${w.length?"Everything we’ve finished. Open one to put it back on the list.":"Nothing here yet. Titles you finish or mark as watched show up here."}</p>${w.map(row).join("")}<div class="acts" style="margin-top:1rem"><div class="btn big" data-f tabindex="0" data-a="close">Done</div></div>`}
+  $("#watchedBody").innerHTML=`<h2 class="d">Watched</h2><p class="meta">${w.length?"Everything we’ve finished. Open one to put it back on the list.":"Nothing here yet. Titles you finish or mark as watched show up here."}</p>${sortItems(w).map(row).join("")}<div class="acts" style="margin-top:1rem"><div class="btn" data-f tabindex="0" data-a="addwatched">＋ Add something we’ve already watched</div><div class="btn big" data-f tabindex="0" data-a="close">Done</div></div>`}
 /* sync panel */
 function codeOf(id){let t;if(/^\d{1,30}$/.test(id))t="D"+BigInt(id).toString(36);else if(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))t="U"+BigInt("0x"+id.replace(/-/g,"")).toString(36);else t="R"+id;return t.toUpperCase()}
 const fmtCode=id=>(S.rkind==="fb"?id:codeOf(id)).match(/.{1,4}/g).join("-");
@@ -510,6 +544,9 @@ function drawKb(){
    rows.map(r=>`<div class="kbrow">${[...r].map(key).join("")}</div>`).join("")+
    `<div class="kbrow">${num?"":`<div class="chip" data-f tabindex="0" data-a="kshift">${KB.shift?"abc":"ABC"}</div><div class="chip" data-f tabindex="0" data-a="key" data-v=" " style="min-width:9rem">space</div>`}<div class="chip" data-f tabindex="0" data-a="kback">⌫</div><div class="chip" data-f tabindex="0" data-a="kclear">Clear</div><div class="btn" data-f tabindex="0" data-a="kdone">Done</div></div>`}
 function openKb(el){KB={el,val:el.value||"",shift:false};drawKb();openLayer($("#kb"));stack[stack.length-1].from=el}
+function startTyping(a){if(kbBuiltin()){openKb(a);return}
+  if(hasA&&Android.tap){const r=a.getBoundingClientRect(),d=window.devicePixelRatio||1;a.focus();Android.tap((r.left+r.width/2)*d,(r.top+r.height/2)*d)}
+  else if(hasA&&Android.keyboard)Android.keyboard()}
 const edge=(a,k)=>{if(a.readOnly)return true;try{const p=a.selectionStart;if(p==null)return true;return k==="ArrowLeft"?p===0:p===a.value.length}catch(e){return true}};
 
 /* ---------- spin ---------- */
@@ -545,10 +582,12 @@ function land(){
 function setList(list,v){const i=list.indexOf(v);if(i>=0)list.splice(i,1);else list.push(v)}
 async function act(el){
   const id=el.id,a=el.dataset.a,v=el.dataset.v,x=CUR;
+  if(id==="sortBtn"){const i=SORTS.findIndex(a=>a[0]===S.sort);S.sort=SORTS[(i+1)%SORTS.length][0];save();return renderAll()}
   if(id==="spinBtn"){vetoes={me:1,them:1};vetoed.clear();return spin()}
   if(id==="viewBtn"){S.view=S.view==="list"?"rail":"list";save();return renderAll()}
   if(id==="addBtn"){const f=closeDrawer();AF=defAF();RES=[];drawAdd();openLayer($("#add"));if(f&&stack.length)stack[stack.length-1].from=f;return}
   if(id==="setBtn"){const f=closeDrawer();drawSet();openLayer($("#set"));if(f&&stack.length)stack[stack.length-1].from=f;return}
+  if(id==="updBtn"){const f=closeDrawer();UPD={st:"idle",msg:"",rel:null};drawUpdate();openLayer($("#update"));if(f&&stack.length)stack[stack.length-1].from=f;checkUpdate();return}
   if(id==="watchedBtn"){const f=closeDrawer();drawWatched();openLayer($("#watched"));if(f&&stack.length)stack[stack.length-1].from=f;return}
   if(id==="syncBtn"){drawLink();openLayer($("#link"));peersAll(true);return}
   if(el.dataset.k&&!a){F[el.dataset.k]=el.dataset.k==="len"?+v:v;return renderAll()}
@@ -578,7 +617,11 @@ async function act(el){
     RES=(r.results||[]).filter(q=>q.media_type==="movie"||q.media_type==="tv").slice(0,6);if(!RES.length)toast("No matches. You can still add it by hand.");keep(drawAdd);const f=$("#add .res");if(f)f.focus();return}
   case"apick":return pickResult(RES[+v]);
   case"aadd":{if(!AF.t.trim()&&isChannelUrl(AF.url)){toast("Looking up the channel…");const c=await ytChannelInfo(AF.url);if(c){AF.t=c.title;AF.img=c.img;AF.icon=true;AF.type="YouTube";AF.svc="YouTube";AF.ongoing=true;AF.m=0}}
-    if(!AF.t.trim())return toast("Give it a title first.");const it=mk(AF);if(AF.icon)it.auto=true;D.push(it);afterChange();closeLayer();renderAll();toast("Added “"+AF.t+"”.");return ensureIcons()}
+    if(!AF.t.trim())return toast("Give it a title first.");const it=mk(AF);if(AF.icon)it.auto=true;if(AF.watched){it.watched=true;it.cur=it.ongoing?0:it.eps}D.push(it);afterChange();closeLayer();renderAll();if(!$("#watched").hidden)keep(drawWatched);toast("Added “"+AF.t+"”"+(AF.watched?" to Watched.":"."));return ensureIcons()}
+  case"addwatched":AF=defAF();AF.watched=true;RES=[];drawAdd();return openLayer($("#add"));
+  case"ucheck":return checkUpdate();
+  case"udl":if(!(hasA&&Android.download))return toast("Updating only works in the installed app.");UPD.st="downloading";UPD.msg="Downloading… 0%";keep(drawUpdate);return Android.download(UPD.rel.url);
+  case"uinst":return Android.install();
   case"step":{const p=x.cur>0?pos(x):[1,0];let sn=p[0],ep=p[1];if(v==="sn-")sn--;if(v==="sn+")sn++;if(v==="ep-")ep--;if(v==="ep+")ep++;applySE(x,sn,ep);keep(drawDetail);return renderAll()}
   case"key":KB.val+=v;KB.shift=false;return keep(drawKb);
   case"kshift":KB.shift=!KB.shift;return keep(drawKb);
@@ -627,20 +670,27 @@ function layerEl(){const l=stack[stack.length-1];return l?l.el:$("#main")}
 function move(k){
   const els=[...layerEl().querySelectorAll("[data-f]")].filter(e=>e.offsetParent!==null),cur=document.activeElement;
   if(!els.includes(cur)){if(els[0])els[0].focus();return true}
-  const r=cur.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let best=null,bs=1e9;
-  els.forEach(e=>{if(e===cur)return;const b=e.getBoundingClientRect(),dx=b.left+b.width/2-cx,dy=b.top+b.height/2-cy;let p,q;
-    if(k==="ArrowRight"){if(dx<=4)return;p=dx;q=Math.abs(dy)}else if(k==="ArrowLeft"){if(dx>=-4)return;p=-dx;q=Math.abs(dy)}
-    else if(k==="ArrowDown"){if(dy<=4)return;p=dy;q=Math.abs(dx)}else{if(dy>=-4)return;p=-dy;q=Math.abs(dx)}
-    const s=p+q*3;if(s<bs){bs=s;best=e}});
+  const r=cur.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let best=null,bs=1e12;
+  els.forEach(e=>{if(e===cur)return;const b=e.getBoundingClientRect(),dx=b.left+b.width/2-cx,dy=b.top+b.height/2-cy;
+    const ox=Math.min(r.right,b.right)-Math.max(r.left,b.left),oy=Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top);let sc=-1;
+    if(k==="ArrowRight"||k==="ArrowLeft"){
+      if((k==="ArrowRight"?dx>4:dx<-4)&&oy>0.3*Math.min(r.height,b.height))sc=Math.abs(dx)+Math.abs(dy)*0.2}
+    else if(k==="ArrowDown"?dy>4:dy<-4)sc=(ox>0?0:1e5)+Math.abs(dy)+Math.abs(dx)*(ox>0?0.05:1);
+    if(sc>=0&&sc<bs){bs=sc;best=e}});
   if(best){best.focus();return true}return false}
 function openDrawer(){if(stack.length)return;const d=$("#drawer");stack.push({el:d,from:document.activeElement});d.classList.add("open");$("#addBtn").focus()}
 function closeDrawer(){const t=stack[stack.length-1];if(!t||t.el.id!=="drawer")return null;stack.pop();t.el.classList.remove("open");return t.from}
-window.w2wKey=k=>{const a=document.activeElement,isIn=a&&a.tagName==="INPUT",top=stack[stack.length-1];
-  if(k==="Enter"){if(isIn){if(kbBuiltin())openKb(a);else if(hasA&&Android.keyboard)Android.keyboard();return}if(a&&a.hasAttribute("data-f"))act(a);return}
+let lastMv=0,lastBack=0;
+window.w2wKey=(k,rep)=>{const a=document.activeElement,isIn=a&&a.tagName==="INPUT",top=stack[stack.length-1];
+  if(rep){const n=performance.now();if(n-lastMv<45)return;lastMv=n}
+  if(k==="Menu"){if(top&&top.el.id==="drawer")closeLayer();else if(!stack.length)openDrawer();return}
+  if(k==="Play"){if(!stack.length)act($("#spinBtn"));return}
+  if(k==="PageDown"||k==="PageUp"){for(let i=0;i<6;i++)if(!move(k==="PageDown"?"ArrowDown":"ArrowUp"))break;return}
+  if(k==="Enter"){if(rep)return;if(isIn){startTyping(a);return}if(a&&a.hasAttribute("data-f"))act(a);return}
   if(top&&top.el.id==="drawer"&&k==="ArrowRight")return closeLayer();
   if(isIn&&(k==="ArrowLeft"||k==="ArrowRight")&&!edge(a,k))return;
-  if(!move(k)&&k==="ArrowLeft"&&!stack.length)openDrawer()};
-window.w2wBack=()=>{if(stack.length){closeLayer();return true}return false};
+  if(!move(k)&&k==="ArrowLeft"&&!stack.length&&!rep)openDrawer()};
+window.w2wBack=()=>{if(stack.length){closeLayer();return true}const n=Date.now();if(n-lastBack<2500)return false;lastBack=n;toast("Press Back again to exit");return true};
 document.addEventListener("keydown",e=>{if(hasA)return;const isIn=e.target.tagName==="INPUT";
   if(e.key.indexOf("Arrow")===0){if(isIn&&(e.key==="ArrowLeft"||e.key==="ArrowRight"))return;e.preventDefault();w2wKey(e.key)}
   else if(!isIn&&(e.key==="Enter"||e.key===" ")){e.preventDefault();w2wKey("Enter")}
